@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.9.0
+// @version      2.10.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -282,6 +282,7 @@
     panelTema: oku('panelTema', 'Gece'),
     panelOzel: oku('panelOzel', {}),
     panelYazi: oku('panelYazi', 11),
+    panelOlcek: oku('panelOlcek', 100),
     sagTik: oku('sagTik', true),
     menuSekme: oku('menuSekme', 'tema'),
     isaret: oku('isaret', true),
@@ -960,6 +961,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     if (!kap) return;
     for (const [ad, deger] of Object.entries(panelDegerleri())) kap.style.setProperty(ad, deger);
     kap.style.setProperty('--panel-yazi', depo.panelYazi + 'px');
+    if (panelEl) panelEl.style.zoom = String(depo.panelOlcek / 100);
   }
 
   function paneliKur() {
@@ -1039,7 +1041,15 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       dosyaGirdi.value = '';
     });
 
-    panelEl.append(tutamak, cubuk, taslakEl, acilirEl, ayarEl, listeler, secimEl, dosyaGirdi);
+    // Boyut çubuğu (2.10.0): yalnız paneli büyütür / küçültür, siteye dokunmaz; cihazda kalır, eşitlenmez
+    const olcekEl = el('div', 'olcek'), olcekG = el('input'), olcekD = el('span', 'd', depo.panelOlcek + '%');
+    olcekG.type = 'range'; olcekG.min = '70'; olcekG.max = '130'; olcekG.step = '5'; olcekG.value = String(depo.panelOlcek);
+    olcekG.title = 'Panel boyutu (yalnız bu panel)';
+    tus(olcekG, 'input', () => { depo.panelOlcek = +olcekG.value; olcekD.textContent = olcekG.value + '%'; panelEl.style.zoom = String(depo.panelOlcek / 100); });
+    tus(olcekG, 'change', () => yaz('panelOlcek', depo.panelOlcek));
+    olcekEl.append(el('span', '', 'Boyut'), olcekG, olcekD);
+    panelEl.append(tutamak, cubuk, taslakEl, acilirEl, ayarEl, listeler, secimEl, olcekEl, dosyaGirdi);
+    panelEl.style.zoom = String(depo.panelOlcek / 100);
     isaretKat = el('div', 'isaret-kat');
     kap.append(isaretKat, panelEl, dugme);
     kok.append(kap);

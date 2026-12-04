@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.9.0
+// @version      2.10.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -1011,6 +1011,7 @@ pre * { background-color: transparent !important; }
     panelTema: oku('panelTema', 'Gece'),
     panelOzel: oku('panelOzel', {}),
     panelYazi: oku('panelYazi', 11),
+    panelOlcek: oku('panelOlcek', 100),
     sagTik: oku('sagTik', true),
     menuSekme: oku('menuSekme', 'tema'),
     isaret: oku('isaret', true),
@@ -1715,12 +1716,12 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
 .ayar { flex: 1; overflow-y: auto; padding: 2px 10px 12px; min-height: 0; }
 .bos { color: var(--p-yazi2); padding: 16px 4px; line-height: 1.5; }
 .grup-bas { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--p-vurgu); font-weight: 700; letter-spacing: .05em;
-  border-bottom: 1px solid var(--p-cizgi); padding: 8px 0 4px; margin-bottom: 6px; }
+  border-bottom: 1px solid var(--p-cizgi); padding: 4px 0 3px; margin-bottom: 4px; }
 .grup-bas small { color: var(--p-yazi3); font-weight: 400; letter-spacing: 0; }
 .grup-bas button { padding: 0 6px; font-weight: 400; letter-spacing: 0; }
 .grup.kilit .grup-bas { color: var(--p-yazi3); }
 .grup.kilit .icerik { opacity: .32; pointer-events: none; }
-.satir { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; min-height: 24px; }
+.satir { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; min-height: 22px; }
 .satir.kilit { opacity: .32; pointer-events: none; }
 .satir .e { flex: 0 0 104px; color: var(--p-yazi2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .satir .e.degisti { color: var(--p-yazi); }
@@ -1749,23 +1750,23 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
 .ornek { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--p-cizgi2); flex: none; }
 .sv-satir { display: flex; gap: 6px; align-items: stretch; }
 .sv-satir .sv { flex: 1; }
-.sv-satir input.parlak { flex: none; width: 16px; min-width: 0; height: 124px; writing-mode: vertical-lr; direction: rtl; }
+.sv-satir input.parlak { flex: none; width: 16px; min-width: 0; height: 96px; writing-mode: vertical-lr; direction: rtl; }
 .dy-satir { display: flex; gap: 6px; align-items: center; margin-top: 4px; color: var(--p-yazi3); font-size: .9em; }
 .dy-satir span { flex: none; width: 6.5em; }
 .sv:focus-visible, .ton:focus-visible, .lb:focus-visible, .font-dugme:focus-visible { outline: 1px solid var(--p-vurgu); outline-offset: 1px; }
-.sv { position: relative; height: 124px; border-radius: 4px; cursor: crosshair; touch-action: none; border: 1px solid var(--p-cizgi2); }
+.sv { position: relative; height: 96px; border-radius: 4px; cursor: crosshair; touch-action: none; border: 1px solid var(--p-cizgi2); }
 .sv .imlec { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
-.ton { position: relative; height: 12px; margin: 8px 0; border-radius: 6px; cursor: ew-resize; touch-action: none; border: 1px solid var(--p-cizgi2);
+.ton { position: relative; height: 12px; margin: 6px 0; border-radius: 6px; cursor: ew-resize; touch-action: none; border: 1px solid var(--p-cizgi2);
   background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
 .ton .imlec { position: absolute; top: -3px; width: 6px; height: 16px; margin-left: -3px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px #000; pointer-events: none; }
-.renk-sat { display: flex; gap: 4px; margin-bottom: 6px; align-items: center; }
+.renk-sat { display: flex; gap: 4px; margin-bottom: 4px; align-items: center; }
 .renk-sat input[type=number] { width: 0; flex: 1; min-width: 40px; }
 .renk-sat .hex { width: 0; flex: 1.6; min-width: 72px; }
-.ornek-sat { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 5px; }
+.ornek-sat { display: flex; gap: 6px; align-items: center; margin-bottom: 3px; }
 .ornek-sat .e { flex: 0 0 44px; color: var(--p-yazi3); }
-.ornekler { display: flex; flex-wrap: wrap; gap: 3px; }
-.ornekler button { width: 16px; height: 16px; padding: 0; border-radius: 2px; }
-.listeler { flex: none; display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid var(--p-cizgi); background: var(--p-cubuk); height: clamp(100px, 24vh, 200px); }
+.ornekler { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 3px; height: 16px; overflow: hidden; }
+.ornekler button { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 2px; }
+.listeler { flex: none; display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid var(--p-cizgi); background: var(--p-cubuk); height: clamp(90px, 20vh, 170px); }
 .dar .listeler { height: clamp(84px, 17vh, 150px); }
 .lk { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .lk .bas { display: flex; align-items: center; gap: 3px; color: var(--p-yazi3); padding: 0 2px 3px; }
@@ -1811,6 +1812,10 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
   font-family: ui-monospace, monospace; font-size: 14px; color: var(--p-yazi3); cursor: pointer; }
 .font-liste .yildiz:hover { color: var(--p-vurgu); }
 .font-liste .yildiz.dolu { color: var(--p-uyari); }
+
+/* ---- 2.10.0 · sıkıştırma ve boyut çubuğu ---- */
+.olcek { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px 4px; border-top: 1px solid var(--p-cizgi); background: var(--p-cubuk); color: var(--p-yazi3); font-size: .86em; }
+.olcek .d { flex: none; width: 3.2em; text-align: right; }
 `;
 
   let kok, kap, panelEl, acilirEl, taslakEl, secimEl, ayarEl, bolgeLb, nesneLb, isaretKat, temaSec, geriB, ileriB, gecmisB, menuB, cokluB, dosyaGirdi;
@@ -1850,6 +1855,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
     if (!kap) return;
     for (const [ad, deger] of Object.entries(panelDegerleri())) kap.style.setProperty(ad, deger);
     kap.style.setProperty('--panel-yazi', depo.panelYazi + 'px');
+    if (panelEl) panelEl.style.zoom = String(depo.panelOlcek / 100);
   }
 
   function paneliKur() {
@@ -1929,7 +1935,15 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
       dosyaGirdi.value = '';
     });
 
-    panelEl.append(tutamak, cubuk, taslakEl, acilirEl, ayarEl, listeler, secimEl, dosyaGirdi);
+    // Boyut çubuğu (2.10.0): yalnız paneli büyütür / küçültür, siteye dokunmaz; cihazda kalır, eşitlenmez
+    const olcekEl = el('div', 'olcek'), olcekG = el('input'), olcekD = el('span', 'd', depo.panelOlcek + '%');
+    olcekG.type = 'range'; olcekG.min = '70'; olcekG.max = '130'; olcekG.step = '5'; olcekG.value = String(depo.panelOlcek);
+    olcekG.title = 'Panel boyutu (yalnız bu panel)';
+    tus(olcekG, 'input', () => { depo.panelOlcek = +olcekG.value; olcekD.textContent = olcekG.value + '%'; panelEl.style.zoom = String(depo.panelOlcek / 100); });
+    tus(olcekG, 'change', () => yaz('panelOlcek', depo.panelOlcek));
+    olcekEl.append(el('span', '', 'Boyut'), olcekG, olcekD);
+    panelEl.append(tutamak, cubuk, taslakEl, acilirEl, ayarEl, listeler, secimEl, olcekEl, dosyaGirdi);
+    panelEl.style.zoom = String(depo.panelOlcek / 100);
     isaretKat = el('div', 'isaret-kat');
     kap.append(isaretKat, panelEl, dugme);
     kok.append(kap);
