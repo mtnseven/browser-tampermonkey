@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.5.0
+// @version      0.6.0
 // @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
 // @match        https://claude.ai/code*
 // @run-at       document-idle
@@ -465,6 +465,8 @@
 .pa-o-gizli { display: none !important; }
 .pa-o-on { margin-right: 6px; }
 .pa-o-kapali { opacity: .5; }
+.pa-o-sik { padding-top: 5px !important; padding-bottom: 5px !important; min-height: 0 !important; }
+.pa-o-sik > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 .pa-o-sanal { display: flex; align-items: center; gap: 2px; padding: 6px 10px; cursor: pointer; border-radius: 6px; font-size: 13px; }
 .pa-o-sanal:hover { background: rgba(127,127,127,.15); }
 .pa-o-sanal .pa-o-durum { margin-left: auto; padding-left: 12px; font-size: 12px; opacity: .8; }
@@ -668,6 +670,21 @@
   // içindekileri ana listeye indirir. Alt menü DOM'u gerçek sayfada okunmadı (doğrulanmadı):
   // tetikleyici metni "Diğer"/"Other" olan aria-haspopup öğesi, içerik ayrı role=menu.
   const DIGER_METIN = /^\s*(Diğer|Other|More)\b/i;
+  // 0.6.0: öğenin ikinci satırı "<makine adı> · Claude Code <sürüm>"; makine adından istasyon
+  // okunur (VPS'in adı v + uzun sayı), satır gizlenir, öğe tek satıra iner (Metin 05.12.2026:
+  // "sadece 3-4 tane görünüyor ... istasyon emojilerini de bu şeylerin başına ekleyelim").
+  const VPS_MAKINE = /^\s*v\d{10,}/;
+  function altSatir(o) {
+    const ad = [...o.querySelectorAll('span')].find((x) => !x.children.length && !x.classList.contains('pa-o-on') && x.textContent.trim());
+    let en = null;
+    for (const e of o.querySelectorAll('*')) if (/Claude Code\s*\d/.test(e.textContent) && !(ad && e.contains(ad)) && (!en || e.contains(en))) en = e;
+    return en;
+  }
+  function istasyonEmoji(o) {
+    const a = altSatir(o);
+    if (!a) return '';
+    return VPS_MAKINE.test(a.textContent) ? '📲' : '💻';
+  }
   const durumMetni = (o) => ((o.textContent.match(/\d+\s*(çalışıyor|running)|çevrimdışı|offline/i) || [''])[0]);
 
   function projeAdindan(ad) {
@@ -841,9 +858,12 @@
       if (!gorunen) continue;
       tanidik.push(o);
       if (!o.querySelector('.pa-o-on')) {
+        const ist = istasyonEmoji(o);
         const ilk = [...o.querySelectorAll('span')].find((x) => !x.children.length && x.textContent.trim() === ad);
-        if (ilk) ilk.before(ogeYap('span', 'pa-o-on', gorunen.split(' ')[0]));
-        o.title = ad;
+        if (ilk) ilk.before(ogeYap('span', 'pa-o-on', (ist ? ist + ' °' : '') + gorunen.split(' ')[0]));
+        const alt = altSatir(o);
+        if (alt) { o.title = ad + ' · ' + alt.textContent.trim(); alt.classList.add('pa-o-gizli'); } else o.title = ad;
+        o.classList.add('pa-o-sik');
       }
       const kap = ORTAM.kapaliMetin.test(o.textContent) || o.getAttribute('aria-disabled') === 'true';
       o.classList.toggle('pa-o-kapali', kap);
@@ -868,7 +888,7 @@
         d.dataset.paAd = ad;
         d.setAttribute('role', 'menuitem');
         d.tabIndex = -1;
-        d.append(ogeYap('span', 'pa-o-on', (bilinen.get(ad) || '❔').split(' ')[0]), ogeYap('span', 'pa-o-ad', ad), ogeYap('span', 'pa-o-durum', durum));
+        d.append(ogeYap('span', 'pa-o-on', '📲 °' + (bilinen.get(ad) || '❔').split(' ')[0]), ogeYap('span', 'pa-o-ad', ad), ogeYap('span', 'pa-o-durum', durum));
         d.addEventListener('click', async (e) => {
           e.preventDefault(); e.stopPropagation();
           const proje = (bilinen.get(ad) || ad).split(' ').slice(1).join(' ') || ad;

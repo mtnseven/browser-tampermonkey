@@ -11,7 +11,7 @@ HTML = f'''<!doctype html><html><head><meta charset="utf-8"></head><body>
 <div data-testid="sidebar"><div class="ust"><span class="etiket"><svg></svg>Code</span><button>💬</button><button>&lt;&gt;</button></div>
 <div class="dframe-nav-scroll"><div class="df-session-list"><div class="df-recents-anchor">{satirlar}</div></div></div></div><main>x</main></body></html>'''
 HTML = HTML.replace('<main>x</main>', '<main><button id="ortam-d" aria-haspopup="menu">archive-merkez</button><div id="menu"></div></main>' + r'''<script>
-const OG = (ad, sec, ek) => `<div role="menuitemradio" aria-checked="${sec}" data-ad="${ad}"><span>${ad}</span><span class="sr">yıldızla</span>${ek||''}</div>`;
+const OG = (ad, sec, ek) => `<div role="menuitemradio" aria-checked="${sec}" data-ad="${ad}"><div><span>${ad}</span><span class="sr">yıldızla</span>${ek||''}</div><div class="alt">${ad==='archive-merkez'?'LAPTOP-X':'v2202505270000000000'} · Claude Code 2.1.336</div></div>`;
 document.getElementById('ortam-d').onclick = () => {
   document.getElementById('menu').innerHTML = `<div class="kok"><div class="ara"><input placeholder="Ortamlarda arayın"></div>
   <div class="yerel">Yerel</div><div role="separator"></div>
@@ -70,7 +70,8 @@ with sync_playwright() as p:
     k('kapali ortamda secim yok, uyari cikti', s3.evaluate("(document.getElementById('pa-bildiri')||{}).textContent") == 'Araba-Alımı sunucuda kapalı. Önce sunucu betiğinden (cihaz) aç.')
     s3.evaluate("document.getElementById('ortam-d').click()"); s3.wait_for_timeout(400)
     gor = lambda sec: s3.evaluate(f"(() => {{ const x = document.querySelector('{sec}'); return !!x && x.offsetParent !== null; }})()")
-    k('secici: bilinen ortam emojili', s3.evaluate("document.querySelector('[data-ad=\"archive-merkez\"] .pa-o-on').textContent") == '💠')
+    k('secici: istasyon ve proje emojisi', s3.evaluate("document.querySelector('[data-ad=\"archive-merkez\"] .pa-o-on').textContent") == '💻 °💠' and s3.evaluate("document.querySelector('[data-ad=\"archive-tampermonkey\"] .pa-o-on').textContent") == '📲 °🐒')
+    k('secici: makine satiri gizli, tek satir', not gor('[data-ad=archive-tampermonkey] .alt'))
     k('secici: bulut, yerel, yabanci gizli', not gor('[data-ad=Default]') and not gor('.yerel') and not gor('[data-ad=archive-yabanci]') and gor('[data-ad=archive-tampermonkey]'))
     k('secici: kapali katta', not gor('[data-ad=archive-araba-alimi]') and '(' in s3.evaluate("document.querySelector('.pa-o-kat[data-kat=kapali]').textContent"))
     s3.wait_for_timeout(1200)
