@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.8.1
-// @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
+// @version      0.9.0
+// @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici; proje listesi VPS'teki eşitleme kapısından kendiliğinden gelir
 // @match        https://claude.ai/code*
+// @include      https://esitle.*/*
 // @run-at       document-idle
 // @noframes
 // @updateURL    https://raw.githubusercontent.com/mtnseven/browser-tampermonkey/main/proje-agaci.user.js
@@ -11,20 +12,24 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        unsafeWindow
+// @grant        GM_xmlhttpRequest
+// @connect      *
 // ==/UserScript==
 
 (function () {
   'use strict';
 
-  const SURUM = '0.4.0';
+  const SURUM = '0.9.0';
 
   /* ================================================================
      P1 · EMOJİ TABLOSU
-     Kaynak: proje haritasının emoji tablosu (private; betik onu
-     okuyamaz). Tablo burada durur, emoji değişince bu blok
-     güncellenir.
+     Kaynak: proje haritasının emoji tablosu (private). 0.9.0'dan
+     beri liste VPS'teki eşitleme kapısının /v1/projeler ucundan
+     gelir (ls ~/projeler + Harita_projeler.md D ve F) ve cihazda
+     saklanır. Aşağıdaki tablo yalnız kapıya hiç ulaşılmamış
+     cihazın ilk listesidir; yeni projede güncellenmesi gerekmez.
      ================================================================ */
-  const PROJELER = [
+  let PROJELER = [
     ['🏭', 'Fabrika'],
     ['🐧', 'VPS-Ana-Yönetim'],
     ['🐒', 'Tampermonkey'],
@@ -51,6 +56,67 @@
   // İstasyon: 📲 VPS, 💻 Laptop, 🌐 Web (FE0F'li ya da FE0F'siz), 🧩 Eklenti.
   const ISTASYONLAR = ['📲', '💻', '🌐', '🧩'];
   const PROJESIZ = '📂 Projesiz';
+
+  /* ----------------------------------------------------------------
+     P1b · LİSTE KAPIDAN (0.9.0)
+     Metin 05.12.2026: "kitap isminde bir proje açtım diyelim ...
+     Her seferinde ben sana mı düzelttireceğim?" Kapı sayfası
+     (esitle_sunucu.py "/") cihazda bir kez açılınca adres saklanır;
+     claude.ai/code her açılışta listeyi oradan çeker. Kapıya
+     ulaşılamazsa son gelen liste, o da yoksa yerleşik tablo geçerli.
+     ---------------------------------------------------------------- */
+  const LISTE_ANAHTAR = 'projeler:liste';
+  const ADRES_ANAHTAR = 'projeler:adres';
+  let TUM = null; // [{emoji, ad, klasor, vps}] kapıdan; null ise yerleşik tablo
+  function listeGecerli(j) {
+    return j && Array.isArray(j.projeler) && j.projeler.length > 0 &&
+      j.projeler.every((p) => p && typeof p.ad === 'string' && p.ad && typeof p.emoji === 'string');
+  }
+  function listeUygula(j) {
+    if (!listeGecerli(j)) return false;
+    TUM = j.projeler.map((p) => ({ emoji: p.emoji, ad: p.ad, klasor: String(p.klasor || ''), vps: !!p.vps }));
+    PROJELER = TUM.filter((p) => p.emoji).map((p) => [p.emoji, p.ad]);
+    VPS_KLASORLER = TUM.filter((p) => p.vps).map((p) => p.ad);
+    return true;
+  }
+  function listeCek(sonra) {
+    const adres = GM_getValue(ADRES_ANAHTAR, '');
+    if (!adres || typeof GM_xmlhttpRequest !== 'function') return;
+    GM_xmlhttpRequest({
+      method: 'GET', url: adres, timeout: 8000,
+      onload: (r) => {
+        if (r.status !== 200) return;
+        let j = null;
+        try { j = JSON.parse(r.responseText); } catch (e) { return; } // giriş sayfası (oturum düşmüş) sessiz geçilir
+        if (!listeGecerli(j)) return;
+        const eski = JSON.stringify((GM_getValue(LISTE_ANAHTAR, null) || {}).projeler || null);
+        GM_setValue(LISTE_ANAHTAR, { zaman: j.zaman || '', projeler: j.projeler });
+        if (JSON.stringify(j.projeler) !== eski && listeUygula(j) && sonra) sonra();
+      }
+    });
+  }
+  // Kapı sayfası: <meta name="proje-agaci-projeler" content="/v1/projeler">; yalnız https ve aynı köken
+  function kapiSayfasi() {
+    const m = document.querySelector('meta[name="proje-agaci-projeler"]');
+    if (!m || !(location.protocol === 'https:' || location.hostname === '127.0.0.1')) return;
+    let adres = '';
+    try { adres = new URL(m.content, location.href).href; if (new URL(adres).origin !== location.origin) return; } catch (e) { return; }
+    const durum = document.getElementById('proje-agaci-durum');
+    GM_setValue(ADRES_ANAHTAR, adres);
+    fetch(adres, { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      if (!listeGecerli(j)) throw new Error('liste');
+      GM_setValue(LISTE_ANAHTAR, { zaman: j.zaman || '', projeler: j.projeler });
+      if (durum) durum.textContent = 'Proje Ağacı bağlandı: ' + j.projeler.length + ' proje. claude.ai/code her açılışta listeyi buradan alır.';
+    }).catch(() => {
+      if (durum) durum.textContent = 'Proje Ağacı adresi kaydetti, liste okunamadı (sunucu güncel değil olabilir: esitle_kur.sh).';
+    });
+  }
+  // claude.ai/code dışındaki tek eşleşme kapı sayfasıdır (@include esitle.*)
+  if (!location.pathname.startsWith('/code')) {
+    const hazir = () => kapiSayfasi();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hazir, { once: true }); else hazir();
+    return;
+  }
 
   /* ================================================================
      SAYFA SEÇİCİLERİ
@@ -669,8 +735,8 @@
   const KAT_ANAHTAR = 'proje-agaci-ortam-kat';
   // 0.5.0: VPS'teki proje klasörleri (ls ~/projeler, 05.12.2026). Menüde olmayan
   // her biri "sunucuda kapalı" satırı olarak çizilir (Metin: "kapalılar görünmüyor ...
-  // Proje klasörüm var. 12-13 tane"). Yeni klasör açılınca buraya eklenir.
-  const VPS_KLASORLER = ['Alışveriş', 'Android-Kutu', 'Araba-Alımı', 'Araç-Bakım-Tamir', 'Bağımsız-AI-Asistanı', 'Elektronik',
+  // Proje klasörüm var. 12-13 tane"). 0.9.0: liste kapıdan gelir (P1b); bu satır yerleşik ilk liste.
+  let VPS_KLASORLER = ['Alışveriş', 'Android-Kutu', 'Araba-Alımı', 'Araç-Bakım-Tamir', 'Bağımsız-AI-Asistanı', 'Elektronik',
     'Fabrika', 'IPTV', 'Konsol', 'Merkez', 'Spor-Sağlık', 'Tampermonkey', 'VPS-Ana-Yönetim', 'WhatsApp'];
   // claude.ai çevrimdışı ortamları "Diğer" alt menüsüne koyar; 0.5.0 bu satırı gizler,
   // içindekileri ana listeye indirir. Alt menü DOM'u gerçek sayfada okunmadı (doğrulanmadı):
@@ -699,6 +765,8 @@
   }
 
   function ortamAdi(proje) {
+    const t = TUM && TUM.find((p) => p.ad === proje && p.klasor);
+    if (t) return t.klasor;
     const harf = { ı: 'i', ğ: 'g', ü: 'u', ş: 's', ö: 'o', ç: 'c', â: 'a', î: 'i', û: 'u' };
     return 'archive-' + proje.toLocaleLowerCase('tr').replace(/[ığüşöçâîû]/g, (h) => harf[h]);
   }
@@ -856,6 +924,8 @@
     const ogeler = [...document.querySelectorAll(ORTAM.oge)];
     if (!ogeler.length) return;
     const bilinen = new Map(PROJELER.map(([e, n]) => [ortamAdi(n), e + ' ' + n]));
+    // 0.9.0: haritada emojisi henüz yazılmamış yeni VPS klasörü de projeli grupta durur (❔)
+    for (const n of VPS_KLASORLER) if (!bilinen.has(ortamAdi(n))) bilinen.set(ortamAdi(n), '❔ ' + n);
     const tanidik = [];
     const kapalilar = [];
     for (const o of ogeler) {
@@ -1410,8 +1480,10 @@
     }, 1000);
   }
 
+  listeUygula(GM_getValue(LISTE_ANAHTAR, null));
   kur(true);
   izle();
   ortamIzle();
+  listeCek(() => kur(true));
   console.log('[Proje Ağacı] ' + SURUM + ' yüklendi');
 })();

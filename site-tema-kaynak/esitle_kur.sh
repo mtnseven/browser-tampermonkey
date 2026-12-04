@@ -6,8 +6,9 @@
 #                     bash esitle_kur.sh <alan> --geri     Caddyfile'ı yedeğe döndürür, servisi kapatır
 # Değiştirdiği yerler: /srv/esitle (sahibi claude), /usr/local/lib/site-tema-esitle/,
 #   /etc/systemd/system/site-tema-esitle.service, Caddyfile sonuna tek blok (önce yedek).
+#   Servis ev dizininden yalnız $PROJ'u salt okunur görür (Proje Ağacı listesi, /v1/projeler).
 #   Öteki sitelere ve container'lara dokunmaz; caddy yeniden kurulmaz, yalnız reload.
-# Ortam ile değişir: PORT (3006), CF (/root/caddy/Caddyfile), AUTH (127.0.0.1:3001), CADDY (caddy container adı)
+# Ortam ile değişir: PROJ (/home/claude/projeler), PORT (3006), CF (/root/caddy/Caddyfile), AUTH (127.0.0.1:3001), CADDY (caddy container adı)
 set -euo pipefail
 ALAN=${1:?kullanım: bash esitle_kur.sh <alan> [--kontrol|--geri]}
 PORT=${PORT:-3006}
@@ -15,6 +16,7 @@ CF=${CF:-/root/caddy/Caddyfile}
 AUTH=${AUTH:-127.0.0.1:3001}
 CADDY=${CADDY:-caddy}
 KOK=/srv/esitle
+PROJ=${PROJ:-/home/claude/projeler}
 LIB=/usr/local/lib/site-tema-esitle
 BIRIM=/etc/systemd/system/site-tema-esitle.service
 YEDEK_IZ=$(dirname "$CF")/.esitle_yedek_yolu
@@ -26,6 +28,7 @@ kontrol() {
   printf '  Servis     : %s\n' "$(systemctl is-active site-tema-esitle.service 2>/dev/null || true)"
   printf '  Yerel port : %s  (200 beklenir)\n' "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/" || echo yok)"
   printf '  Dış adres  : %s  (401 veya 302/307 beklenir: giriş kapısı)\n' "$(curl -s -o /dev/null -w '%{http_code}' "https://$ALAN/" || echo yok)"
+  printf '  Projeler   : %s  (proje sayısı; 0 ise servis klasörü göremiyor)\n' "$(curl -s "http://127.0.0.1:$PORT/v1/projeler" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["projeler"]))' 2>/dev/null || echo yok)"
   printf '  Caddy blok : %s\n' "$(grep -c "^$ALAN {" "$CF" || true)"
 }
 
@@ -65,11 +68,12 @@ After=network.target
 User=claude
 Group=claude
 Environment=TZ=Europe/Istanbul
-ExecStart=/usr/bin/python3 -I $LIB/esitle_sunucu.py --port $PORT --kok $KOK
+ExecStart=/usr/bin/python3 -I $LIB/esitle_sunucu.py --port $PORT --kok $KOK --projeler $PROJ
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=tmpfs
+BindReadOnlyPaths=-$PROJ
 PrivateTmp=yes
 ReadWritePaths=$KOK
 

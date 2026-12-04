@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Proje Ağacı sahte sayfa testi (0.4.0): istasyonlu adlar, tarih, görünüm anahtarı, + ve ortam seçici.
+# Proje Ağacı sahte sayfa testi (0.4.0; 0.9.0 kapıdan liste): istasyonlu adlar, tarih, görünüm anahtarı, + ve ortam seçici.
 # Kullanım: ~/.venv-goruntu/bin/python -I dene.py ../../proje-agaci.user.js /tmp/agac.png
 import json, sys, datetime
 from playwright.sync_api import sync_playwright
@@ -96,5 +96,50 @@ with sync_playwright() as p:
     k('ayraclar gizli', not gor('[role=separator]'))
     k('ogeler ust uste binmiyor', s3.evaluate("(() => { const r = [...document.querySelectorAll('[role=menuitemradio], .pa-o-sanal, .pa-o-kat')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect()).sort((a, b) => a.top - b.top); return r.every((x, i) => !i || x.top >= r[i-1].bottom - 1); })()"))
     s3.screenshot(path=sys.argv[2])
+    # 0.9.0 · liste kapıdan: gerçek esitle_sunucu.py, sahte ~/projeler
+    import os, subprocess, tempfile, time, urllib.request, urllib.error
+    kok = tempfile.mkdtemp(prefix='pa_projeler_')
+    for d in ['archive-ortak', 'archive-fabrika', 'archive-kitap', 'archive-roman', 'archive-tampon', 'archive-tampermonkey']: os.makedirs(os.path.join(kok, d))
+    for d in ['archive-fabrika', 'archive-kitap', 'archive-roman', 'archive-tampermonkey']: open(os.path.join(kok, d, 'CLAUDE.md'), 'w').close()
+    open(os.path.join(kok, 'archive-ortak', 'Harita_projeler.md'), 'w', encoding='utf-8').write(
+        '## D · PROJELER (repolu)\n\n| Claude.Web | Claude.Code.Vps | Ana repo | Emoji |\n|---|---|---|---|\n'
+        '| Fabrika | code.Fabrika | archive-fabrika | 🏭 |\n| Tampermonkey | code.Tampermonkey | archive-tampermonkey | 🐒 |\n| Kitap | code.Kitap | archive-kitap | 📖 |\n\n'
+        '## F · PROJELER (yalnız Claude.Web)\n\n- 📚 Claude-Arşiv — https://claude.ai/project/x\n\n## G · NEREDE\n')
+    PORT = 3917
+    sunucu = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'site-tema-kaynak', 'esitle_sunucu.py')
+    sur = subprocess.Popen([sys.executable, '-I', sunucu, '--port', str(PORT), '--kok', tempfile.mkdtemp(), '--projeler', kok]); time.sleep(0.8)
+    try:
+        j = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{PORT}/v1/projeler').read())
+        ad = {x['ad']: x for x in j['projeler']}
+        k('sunucu: harita + klasor birlesti', ad.get('Kitap', {}).get('emoji') == '📖' and ad.get('Roman', {}).get('vps') is True and ad.get('Roman', {}).get('emoji') == '' and ad.get('Claude-Arşiv', {}).get('vps') is False and 'Tampon' not in ad and 'Ortak' not in ad)
+        try:
+            urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{PORT}/v1/projeler', data=b'{"taban":0,"kayitlar":{}}', method='PUT')); kod = 200
+        except urllib.error.HTTPError as e: kod = e.code
+        k('sunucu: projeler yalniz okunur', kod == 405)
+        c4 = b.new_context(); c4.add_init_script(SHIM.replace("window.fetch = () => Promise.reject(new Error('yok'));", ''))
+        kapi = c4.new_page(); kapi.goto(f'http://127.0.0.1:{PORT}/'); kapi.add_script_tag(content=betik); kapi.wait_for_timeout(600)
+        k('kapi: baglandi, sayi yazildi', 'bağlandı: 5 proje' in kapi.evaluate("document.getElementById('proje-agaci-durum').textContent"))
+        depo = kapi.evaluate("__d")
+        k('kapi: adres saklandi', depo.get('projeler:adres') == f'http://127.0.0.1:{PORT}/v1/projeler')
+        depo.pop('projeler:liste', None)  # claude.ai tarafı listeyi kendisi çeksin
+        c5 = b.new_context()
+        c5.expose_function('__gmxhr', lambda url: (lambda r: {'status': 200, 'responseText': r})(urllib.request.urlopen(url).read().decode('utf-8')))
+        c5.add_init_script("if (!localStorage.getItem('__d')) localStorage.setItem('__d', " + json.dumps(json.dumps(depo)) + ");")
+        c5.add_init_script(SHIM + "\nwindow.GM_xmlhttpRequest = o => __gmxhr(o.url).then(r => o.onload(r)).catch(() => o.onerror && o.onerror());")
+        HTML2 = HTML.replace('</div></div></div></div><main>', f'<div class="hit-row"><a href="/code/session_k"><span class="dframe-fade-label">📲 °📖 {bugun} |Bolum_1</span></a></div></div></div></div></div><main>', 1)
+        c5.route('http://ornek.test/**', lambda r: r.fulfill(body=HTML2, content_type='text/html; charset=utf-8'))
+        s5 = c5.new_page(); s5.goto('http://ornek.test/code/session_0'); s5.add_script_tag(content=betik); s5.wait_for_timeout(900)
+        s5.evaluate("document.querySelector('#pa-anahtar [data-kod=agac]') && document.querySelector('#pa-anahtar [data-kod=agac]').click()"); s5.wait_for_timeout(300)
+        kl5 = s5.evaluate("[...document.querySelectorAll('#pa-liste > .pa-klasor')].map(x => x.querySelector('.pa-klasor-ad').textContent)")
+        print('   ', kl5)
+        k('yeni proje betik guncellenmeden klasor oldu', '📖 Kitap' in kl5)
+        k('liste cihazda saklandi', s5.evaluate("!!(__d['projeler:liste'] && __d['projeler:liste'].projeler.length === 5)"))
+        s5.evaluate("document.getElementById('ortam-d').click()"); s5.wait_for_timeout(500)
+        k('secici: yeni klasorler sunucuda kapali satiri', s5.evaluate("!!document.querySelector('.pa-o-sanal[data-pa-ad=archive-kitap]')") and s5.evaluate("document.querySelector('.pa-o-sanal[data-pa-ad=archive-roman] .pa-o-on').textContent") == '📲 °❔')
+        k('secici: listede olmayan eski klasor yok', not s5.evaluate("!!document.querySelector('.pa-o-sanal[data-pa-ad=archive-iptv]')"))
+    finally:
+        sur.terminate()
+    s6 = c5.new_page(); s6.goto('http://ornek.test/code/session_0'); s6.add_script_tag(content=betik); s6.wait_for_timeout(900)
+    k('sunucu kapaliyken saklanan liste gecerli', '📖 Kitap' in s6.evaluate("[...document.querySelectorAll('#pa-liste > .pa-klasor')].map(x => x.querySelector('.pa-klasor-ad').textContent)"))
     b.close()
 print('SONUC:', sum(sonuc.values()), '/', len(sonuc))

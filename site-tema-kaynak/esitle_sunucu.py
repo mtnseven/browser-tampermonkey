@@ -11,6 +11,11 @@
 #                       Her yazım <kok>/<ad>/surum_NNNNNN.json olarak da saklanır (son 500).
 #   GET  /v1/<ad>/gecmis    saklanan sürümler, yeniden eskiye: [{"surum", "zaman", "cihaz"}] (2.11.0)
 #   GET  /v1/<ad>/<n>       saklanan n. sürümün tamamı (2.11.0)
+#   GET  /v1/projeler       Proje Ağacı 0.9.0 için proje listesi, yalnız okunur:
+#                       {"zaman", "projeler": [{"emoji", "ad", "klasor", "vps"}]}
+#                       Kaynak: --projeler klasöründe CLAUDE.md taşıyan alt klasörler ve
+#                       archive-ortak/Harita_projeler.md D tablosu ile F listesi (emoji, ad).
+#                       Haritada satırı olmayan yeni klasör emojisiz gelir.
 import argparse, html, json, os, re, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -21,11 +26,17 @@ TUT = 500
 KILIT = threading.Lock()
 KOK = '/srv/esitle'
 OZET = {}  # ad -> (surum, zaman, cihaz); büyük dosya her istekte çözülmesin
+PROJELER_KOK = '/home/claude/projeler'
+HARITA = 'archive-ortak/Harita_projeler.md'
+# D tablosu: | Claude.Web | code.X | archive-x | emoji |   F: - <emoji> <Ad> — https://claude.ai/project/...
+D_SATIR = re.compile(r'^\|\s*([^|]+?)\s*\|\s*code\.([^|\s]+)\s*\|\s*(archive-[a-z0-9-]+)\s*\|\s*(\S+)\s*\|\s*$')
+F_SATIR = re.compile(r'^- (\S+) (\S+) — https://claude\.ai/project/')
 
 SAYFA = """<!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="site-tema-esitle" content="/v1/site-tema">
+<meta name="proje-agaci-projeler" content="/v1/projeler">
 <title>Tema eşitleme</title>
 <style>
 :root { color-scheme: dark; }
@@ -40,6 +51,7 @@ p { margin: 0 0 14px; }
 <h1>Site Tema · eşitleme kapısı</h1>
 <p>Bu sayfa her cihazda bir kez açılır. Site Tema sayfayı görünce bu cihazda eşitlemeyi açar.</p>
 <p class="kutu" id="site-tema-durum">Site Tema bu sayfayı henüz görmedi. Site Tema kurulu değilse ya da 2.8.0'dan eskiyse bu yazı değişmez.</p>
+<p class="kutu" id="proje-agaci-durum">Proje Ağacı bu sayfayı henüz görmedi. Proje Ağacı kurulu değilse ya da 0.9.0'dan eskiyse bu yazı değişmez.</p>
 <p class="soluk">Sunucudaki kayıt: {ozet}</p>
 </main></body></html>
 """
@@ -59,6 +71,40 @@ def ozet(ad):
     except (OSError, ValueError):
         OZET[ad] = (0, '', '')
     return OZET[ad]
+
+
+def projeler():
+    """Proje listesi her istekte yeniden okunur: yeni klasör ve harita satırı hemen görünür."""
+    tablo, sira = {}, []
+    try:
+        with open(os.path.join(PROJELER_KOK, HARITA), encoding='utf-8') as f:
+            bolum = ''
+            for satir in f:
+                if satir.startswith('## '):
+                    bolum = satir[3:4]
+                    continue
+                m = D_SATIR.match(satir) if bolum == 'D' else None
+                if m and m.group(3) not in tablo:
+                    web, kod, klasor, emoji = m.groups()
+                    tablo[klasor] = {'emoji': emoji, 'ad': web if web != '-' else kod, 'klasor': klasor}
+                    sira.append(klasor)
+                f_ = F_SATIR.match(satir) if bolum == 'F' else None
+                if f_:
+                    sira.append(f_.group(2))
+                    tablo[f_.group(2)] = {'emoji': f_.group(1), 'ad': f_.group(2), 'klasor': ''}
+    except OSError:
+        pass
+    try:
+        klasorler = sorted(x for x in os.listdir(PROJELER_KOK)
+                           if os.path.isfile(os.path.join(PROJELER_KOK, x, 'CLAUDE.md')))
+    except OSError:
+        klasorler = []
+    liste = [dict(tablo[k], vps=k in klasorler) for k in sira]
+    for k in klasorler:
+        if k not in tablo:
+            ad = '-'.join(p.capitalize() for p in k.split('-')[1:] or [k])
+            liste.append({'emoji': '', 'ad': ad, 'klasor': k, 'vps': True})
+    return {'zaman': time.strftime('%Y-%m-%d %H:%M:%S'), 'projeler': liste}
 
 
 def atomik_yaz(yol, veri):
@@ -94,6 +140,8 @@ class Kapi(BaseHTTPRequestHandler):
             s, z, c = ozet('site-tema')
             metin = f'sürüm {s} · {z} · {c}' if s else 'henüz yok (ilk cihaz gönderecek)'
             return self.gonder(200, SAYFA.replace('{ozet}', html.escape(metin)), 'text/html; charset=utf-8')
+        if yol == '/v1/projeler':
+            return self.gonder(200, projeler())
         e = AD_EK.match(yol)
         if e:
             gecmis = os.path.join(KOK, e.group(1))
@@ -130,6 +178,8 @@ class Kapi(BaseHTTPRequestHandler):
         if not m:
             return self.gonder(404, {'hata': 'yok'})
         ad = m.group(1)
+        if ad == 'projeler':
+            return self.gonder(405, {'hata': 'yalnız okunur'})
         try:
             n = int(self.headers.get('Content-Length', '0'))
         except ValueError:
@@ -161,12 +211,14 @@ class Kapi(BaseHTTPRequestHandler):
 
 
 def main():
-    global KOK
+    global KOK, PROJELER_KOK
     a = argparse.ArgumentParser()
     a.add_argument('--port', type=int, default=3006)
     a.add_argument('--kok', default=KOK)
+    a.add_argument('--projeler', default=PROJELER_KOK)
     o = a.parse_args()
     KOK = o.kok
+    PROJELER_KOK = o.projeler
     os.makedirs(KOK, exist_ok=True)
     ThreadingHTTPServer(('127.0.0.1', o.port), Kapi).serve_forever()
 
