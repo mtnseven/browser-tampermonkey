@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.4.0
+// @version      0.5.0
 // @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
 // @match        https://claude.ai/code*
 // @run-at       document-idle
@@ -465,6 +465,9 @@
 .pa-o-gizli { display: none !important; }
 .pa-o-on { margin-right: 6px; }
 .pa-o-kapali { opacity: .5; }
+.pa-o-sanal { display: flex; align-items: center; gap: 2px; padding: 6px 10px; cursor: pointer; border-radius: 6px; font-size: 13px; }
+.pa-o-sanal:hover { background: rgba(127,127,127,.15); }
+.pa-o-sanal .pa-o-durum { margin-left: auto; padding-left: 12px; font-size: 12px; opacity: .8; }
 .pa-o-kat { all: unset; display: block; box-sizing: border-box; width: 100%; cursor: pointer;
   padding: 6px 10px; font-size: 12px; opacity: .7; }
 .pa-o-kat:hover, .pa-o-kat:focus-visible { opacity: 1; background: rgba(127,127,127,.15); }
@@ -656,6 +659,16 @@
     kapaliMetin: /çevrimdışı|offline|kapalı/i
   };
   const KAT_ANAHTAR = 'proje-agaci-ortam-kat';
+  // 0.5.0: VPS'teki proje klasörleri (ls ~/projeler, 05.12.2026). Menüde olmayan
+  // her biri "sunucuda kapalı" satırı olarak çizilir (Metin: "kapalılar görünmüyor ...
+  // Proje klasörüm var. 12-13 tane"). Yeni klasör açılınca buraya eklenir.
+  const VPS_KLASORLER = ['Alışveriş', 'Android-Kutu', 'Araba-Alımı', 'Araç-Bakım-Tamir', 'Bağımsız-AI-Asistanı', 'Elektronik',
+    'Fabrika', 'IPTV', 'Konsol', 'Merkez', 'Spor-Sağlık', 'Tampermonkey', 'VPS-Ana-Yönetim', 'WhatsApp'];
+  // claude.ai çevrimdışı ortamları "Diğer" alt menüsüne koyar; 0.5.0 bu satırı gizler,
+  // içindekileri ana listeye indirir. Alt menü DOM'u gerçek sayfada okunmadı (doğrulanmadı):
+  // tetikleyici metni "Diğer"/"Other" olan aria-haspopup öğesi, içerik ayrı role=menu.
+  const DIGER_METIN = /^\s*(Diğer|Other|More)\b/i;
+  const durumMetni = (o) => ((o.textContent.match(/\d+\s*(çalışıyor|running)|çevrimdışı|offline/i) || [''])[0]);
 
   function projeAdindan(ad) {
     const p = PROJELER.find(([e, n]) => ad === e + ' ' + n);
@@ -701,6 +714,34 @@
 
   // Yeni sohbet: kenar çubuğundaki /code bağlantısı, yoksa "Yeni ..." metinli
   // öğe, yoksa sayfa içi gezinme (doğrulanmadı).
+  function digerTetik(kok) {
+    return [...(kok || document).querySelectorAll('[aria-haspopup="menu"], [role="menuitem"][aria-expanded], [data-pa-diger]')]
+      .find((x) => DIGER_METIN.test(x.textContent) && !x.contains(document.querySelector(ORTAM.arama)));
+  }
+  function anaMenu() {
+    const g = document.querySelector(ORTAM.arama);
+    return g ? g.closest('[role="menu"]') || g.parentElement.parentElement : null;
+  }
+  // Diğer alt menüsünü açar; içindeki öğeleri döndürür (açık bırakır)
+  async function digerAc(kok) {
+    const t = digerTetik(kok);
+    if (!t) return [];
+    const ana = kok || anaMenu();
+    const anaRol = (document.querySelector(ORTAM.arama) || t).closest('[role="menu"]');
+    const disarda = () => [...document.querySelectorAll(ORTAM.oge)].filter((o) => {
+      const m = o.closest('[role="menu"]');
+      return (ana && !ana.contains(o)) || (m && anaRol && m !== anaRol);
+    });
+    t.click();
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const ogeler = await bulana(() => { const x = disarda(); return x.length ? x : null; }, 900);
+    return ogeler || [];
+  }
+  function digerKapat(ogeler) {
+    const o = ogeler && ogeler[0];
+    if (o) o.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  }
+
   function yeniSohbetAc() {
     const kenar = document.querySelector(S.kenar) || document;
     const bag = [...kenar.querySelectorAll('a[href]')].find((a) => /^\/code\/?$/.test(a.getAttribute('href')));
@@ -742,7 +783,8 @@
       bildir('Ortam seçici bulunamadı; ortamı elle seç: ' + hedef);
       return;
     }
-    const oge = [...document.querySelectorAll(ORTAM.oge)].find((o) => ogeAdi(o) === hedef);
+    let oge = [...document.querySelectorAll(ORTAM.oge)].find((o) => ogeAdi(o) === hedef);
+    if (!oge) oge = (await digerAc()).find((o) => ogeAdi(o) === hedef);
     if (!oge || ORTAM.kapaliMetin.test(oge.textContent) || oge.getAttribute('aria-disabled') === 'true') {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       bildir(kapali);
@@ -815,8 +857,53 @@
     // Bulut ve diğer: projeli grup dışındaki kardeşler ve gruptaki tanınmayan öğeler
     const digerleri = [...kok.children].filter((x) => x !== grup && !x.classList.contains('pa-o-kat') && !x.contains(girdi));
     for (const o of grup.querySelectorAll(ORTAM.oge)) if (!tanidik.includes(o)) digerleri.push(o);
+    // 0.5.0: Diğer tetikleyicisi gizlenir, içi okunur; menüde hiç olmayan VPS klasörleri eklenir
+    const tetik = digerTetik(kok);
+    if (tetik) { tetik.classList.add('pa-o-gizli'); const i = digerleri.indexOf(tetik); if (i >= 0) digerleri.splice(i, 1); }
+    const gercekAdlar = new Set(ogeler.map(ogeAdi));
+    const sanal = (ad, durum, kaynak) => {
+      let d = grup.querySelector(':scope > .pa-o-sanal[data-pa-ad="' + ad + '"]');
+      if (!d) {
+        d = ogeYap('div', 'pa-o-sanal');
+        d.dataset.paAd = ad;
+        d.setAttribute('role', 'menuitem');
+        d.tabIndex = -1;
+        d.append(ogeYap('span', 'pa-o-on', (bilinen.get(ad) || '❔').split(' ')[0]), ogeYap('span', 'pa-o-ad', ad), ogeYap('span', 'pa-o-durum', durum));
+        d.addEventListener('click', async (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const proje = (bilinen.get(ad) || ad).split(' ').slice(1).join(' ') || ad;
+          if (d.dataset.kaynak !== 'diger') { bildir(proje + ' sunucuda kapalı. Önce sunucu betiğinden (cihaz) aç.'); return; }
+          const o = (await digerAc(kok)).find((x) => ogeAdi(x) === ad);
+          if (!o || ORTAM.kapaliMetin.test(o.textContent)) { digerKapat(o ? [o] : null); bildir(proje + ' sunucuda kapalı. Önce sunucu betiğinden (cihaz) aç.'); return; }
+          o.click();
+        });
+        const kat = grup.querySelector(':scope > .pa-o-kat');
+        grup.insertBefore(d, kat || null);
+      }
+      d.dataset.kaynak = kaynak;
+      d.classList.remove('pa-o-gizli');
+      d.querySelector('.pa-o-durum').textContent = durum;
+      const kap = !/\d+\s*(çalışıyor|running)/i.test(durum);
+      d.classList.toggle('pa-o-kapali', kap);
+      if (kap) kapalilar.push(d);
+      return d;
+    };
+    for (const d of grup.querySelectorAll(':scope > .pa-o-sanal')) if (gercekAdlar.has(d.dataset.paAd)) d.remove();
+    for (const [ad, durum] of Object.entries(JSON.parse(kok.dataset.paDiger || '{}'))) if (!gercekAdlar.has(ad)) sanal(ad, durum || 'çevrimdışı', 'diger');
+    const digerAdlar = JSON.parse(kok.dataset.paDiger || '{}');
+    for (const n of VPS_KLASORLER) { const ad = ortamAdi(n); if (!gercekAdlar.has(ad) && !(ad in digerAdlar)) sanal(ad, 'sunucuda kapalı', 'yok'); }
     katDugme(grup, 'kapali', 'kapalı', kapalilar);
     katDugme(kok, 'bulut', '☁ Bulut ve diğer', digerleri);
+    if (tetik && !kok.dataset.paDiger && !kok.dataset.paDigerOkunuyor) {
+      kok.dataset.paDigerOkunuyor = '1';
+      digerAc(kok).then((liste) => {
+        const k = {};
+        for (const o of liste) { const a = ogeAdi(o); if (a) k[a] = durumMetni(o); }
+        digerKapat(liste);
+        kok.dataset.paDiger = JSON.stringify(k);
+        ortamDuzenle(true);
+      });
+    }
   }
 
   function ortamIzle() {

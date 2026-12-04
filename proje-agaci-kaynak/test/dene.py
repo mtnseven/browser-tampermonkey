@@ -16,10 +16,18 @@ document.getElementById('ortam-d').onclick = () => {
   document.getElementById('menu').innerHTML = `<div class="kok"><div class="ara"><input placeholder="Ortamlarda arayın"></div>
   <div class="yerel">Yerel</div><div role="separator"></div>
   <div role="group"><div>Bulut</div>${OG('Otomatik','false')}${OG('Default','false')}</div><div role="separator"></div>
-  <div role="group"><div>Remote Control</div>${OG('archive-tampermonkey','true')}${OG('archive-merkez','false')}${OG('archive-araba-alimi','false','<span>çevrimdışı</span>')}${OG('archive-yabanci','false')}</div>
+  <div role="group"><div>Remote Control</div>${OG('archive-tampermonkey','true')}${OG('archive-merkez','false')}${OG('archive-araba-alimi','false','<span>çevrimdışı</span>')}${OG('archive-yabanci','false')}<div role="menuitem" aria-haspopup="menu" aria-expanded="false" id="diger">Diğer <span>2</span></div></div>
   <div class="yeni">Yeni ortam</div></div>`;
   document.querySelectorAll('[role=menuitemradio]').forEach(o => o.onclick = () => { window.__secilen = o.dataset.ad; document.getElementById('menu').innerHTML = ''; });
 };
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#diger') || document.getElementById('alt')) return;
+  const alt = document.createElement('div'); alt.id = 'alt'; alt.setAttribute('role', 'menu');
+  alt.innerHTML = OG('archive-spor-saglik','false','<span>çevrimdışı</span>') + OG('archive-vps-ana-yonetim','false','<span>0 çalışıyor</span>');
+  alt.querySelectorAll('[role=menuitemradio]').forEach(o => o.onclick = () => { window.__secilen = o.dataset.ad; alt.remove(); document.getElementById('menu').innerHTML = ''; });
+  alt.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') alt.remove(); });
+  document.body.appendChild(alt);
+}, true);
 </script>''')
 SHIM = """window.__d = JSON.parse(localStorage.getItem('__d') || '{}');
 window.GM_getValue = (k, v) => k in __d ? __d[k] : v; window.GM_setValue = (k, v) => { __d[k] = v; localStorage.setItem('__d', JSON.stringify(__d)); };
@@ -64,7 +72,20 @@ with sync_playwright() as p:
     gor = lambda sec: s3.evaluate(f"(() => {{ const x = document.querySelector('{sec}'); return !!x && x.offsetParent !== null; }})()")
     k('secici: bilinen ortam emojili', s3.evaluate("document.querySelector('[data-ad=\"archive-merkez\"] .pa-o-on').textContent") == '💠')
     k('secici: bulut, yerel, yabanci gizli', not gor('[data-ad=Default]') and not gor('.yerel') and not gor('[data-ad=archive-yabanci]') and gor('[data-ad=archive-tampermonkey]'))
-    k('secici: kapali katta', not gor('[data-ad=archive-araba-alimi]') and '(1)' in s3.evaluate("document.querySelector('.pa-o-kat[data-kat=kapali]').textContent"))
+    k('secici: kapali katta', not gor('[data-ad=archive-araba-alimi]') and '(' in s3.evaluate("document.querySelector('.pa-o-kat[data-kat=kapali]').textContent"))
+    s3.wait_for_timeout(1200)
+    k('diger: tetikleyici gizli, alt menu kapandi', not gor('#diger') and not s3.evaluate("!!document.getElementById('alt')"))
+    k('diger: ici ana listede', gor('.pa-o-sanal[data-pa-ad=archive-vps-ana-yonetim]') and '0 çalışıyor' in s3.evaluate("document.querySelector('.pa-o-sanal[data-pa-ad=archive-vps-ana-yonetim]').textContent"))
+    k('diger: cevrimdisi kapali katta', not gor('.pa-o-sanal[data-pa-ad=archive-spor-saglik]'))
+    k('vps klasorleri: menude olmayanlar kapali katta', s3.evaluate("!!document.querySelector('.pa-o-sanal[data-pa-ad=archive-fabrika]')") and not gor('.pa-o-sanal[data-pa-ad=archive-fabrika]'))
+    s3.click('.pa-o-kat[data-kat=kapali]'); s3.wait_for_timeout(200)
+    k('kapali kati acilinca hepsi gorunur', gor('.pa-o-sanal[data-pa-ad=archive-fabrika]') and gor('.pa-o-sanal[data-pa-ad=archive-spor-saglik]') and gor('[data-ad=archive-araba-alimi]'))
+    s3.screenshot(path=sys.argv[2].replace('.png', '_kapali.png'))
+    s3.click('.pa-o-sanal[data-pa-ad=archive-vps-ana-yonetim]'); s3.wait_for_timeout(1500)
+    k('diger icindeki ortam secildi', s3.evaluate("window.__secilen") == 'archive-vps-ana-yonetim')
+    s3.evaluate("document.getElementById('ortam-d').click()"); s3.wait_for_timeout(1200)
+    s3.click('.pa-o-sanal[data-pa-ad=archive-fabrika]'); s3.wait_for_timeout(300)
+    k('menude olmayan proje: kapali uyarisi', 'Fabrika sunucuda kapalı' in s3.evaluate("(document.getElementById('pa-bildiri')||{}).textContent"))
     s3.click('.pa-o-kat[data-kat=bulut]'); s3.wait_for_timeout(200)
     k('secici: bulut kati acilir', gor('[data-ad=Default]') and gor('.yeni'))
     s3.screenshot(path=sys.argv[2])
