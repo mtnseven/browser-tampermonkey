@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.2.4
-// @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta
+// @version      0.3.0
+// @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı
 // @match        https://claude.ai/code*
 // @run-at       document-idle
 // @noframes
@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const SURUM = '0.2.4';
+  const SURUM = '0.3.0';
 
   /* ================================================================
      P1 · EMOJİ TABLOSU
@@ -41,8 +41,15 @@
     ['🏠', 'Tapu-Resmi-İşler'],
     ['💎', 'Obsidian-Not-Fabrikası'],
     ['📝', 'Resmi-Yazı-İşleri'],
-    ['💰', 'İlk-Kazanç']
+    ['💰', 'İlk-Kazanç'],
+    ['💠', 'Merkez'],
+    ['🚙', 'Araba-Alımı'],
+    ['📺', 'IPTV'],
+    ['📦', 'Android-Kutu']
   ];
+  // Sohbet adı "<istasyon> °<proje emojisi> YYAAGG |Etiket" (Tercihler_ortak G, 03.12.2026).
+  // İstasyon: 📲 VPS, 💻 Laptop, 🌐 Web (FE0F'li ya da FE0F'siz), 🧩 Eklenti.
+  const ISTASYONLAR = ['📲', '💻', '🌐', '🧩'];
   const PROJESIZ = '📂 Projesiz';
 
   /* ================================================================
@@ -140,6 +147,22 @@
     }
   }
 
+  /* ----------------------------------------------------------------
+     P16 · GÖRÜNÜM ANAHTARI (0.3.0)
+     Kenar çubuğunun üstünde, "Code" yazısının yanında iki konumlu
+     anahtar: Orijinal (claude.ai'nin kendi listesi, Proje Ağacı gizli)
+     ve Ağaç. Geçiş yenilemesizdir; son konum hatırlanır (Metin
+     04.12.2026: "Betiği Tampermonkey'den açıp kapatmama gerek kalmasın").
+     ---------------------------------------------------------------- */
+  const GORUNUM_ANAHTAR = 'proje-agaci-gorunum';
+  let gorunum = (() => {
+    try {
+      return GM_getValue(GORUNUM_ANAHTAR, 'agac') === 'orijinal' ? 'orijinal' : 'agac';
+    } catch (e) {
+      return 'agac';
+    }
+  })();
+
   let arama = '';
   let odak = -1;
   const arsiv = { durum: 'bekliyor', liste: [] };
@@ -159,11 +182,22 @@
 
   /* ----------------------------------------------------------------
      P1 · EMOJİ AYIKLAMA
-     Başlığın başındaki ilk emoji okunur, tabloda aranır.
+     Baştaki istasyon emojisi ve "°" ayracı atlanır; kalan adın ilk
+     emojisi tabloda aranır (0.3.0). Dönüş adın sonudur (ad.endsWith).
      ---------------------------------------------------------------- */
+  function govde(ad) {
+    let s = ad.trimStart();
+    for (const e of ISTASYONLAR) {
+      if (s.startsWith(e)) { s = s.slice(e.length).replace(/^\uFE0F/, '').trimStart(); break; }
+    }
+    if (s.startsWith('°')) s = s.slice(1).trimStart();
+    return s;
+  }
+
   function projeBul(ad) {
+    const g = govde(ad);
     for (const [emoji, proje] of PROJELER) {
-      if (ad.startsWith(emoji)) return { emoji, proje, klasor: emoji + ' ' + proje };
+      if (g.startsWith(emoji)) return { emoji, proje, klasor: emoji + ' ' + proje };
     }
     return { emoji: '', proje: '', klasor: PROJESIZ };
   }
@@ -177,7 +211,7 @@
      sayılmaz (04.11.2026 denemesi).
      ---------------------------------------------------------------- */
   function tarihOku(ad) {
-    const eslesme = ad.match(/^(?:\S+\s+)?(\d{2})(\d{2})(\d{2})(?=\s|\||$)/);
+    const eslesme = govde(ad).match(/^(?:\S+\s+)?(\d{2})(\d{2})(\d{2})(?=\s|\||$)/);
     if (!eslesme) return '';
     const ay = Number(eslesme[2]);
     const gun = Number(eslesme[3]);
@@ -417,6 +451,12 @@
 .pa-not { padding: 4px var(--df-row-px, 10px) 4px calc(var(--df-row-px, 10px) + 18px);
   font-size: 12px; opacity: .55; }
 .pa-not a { color: inherit; }
+.pa-anahtar { display: inline-flex; flex: 0 0 auto; margin: 0 6px; vertical-align: middle;
+  border: 1px solid rgba(127,127,127,.35); border-radius: 999px; overflow: hidden; }
+.pa-anahtar.pa-anahtar-blok { display: flex; width: max-content; margin: 4px var(--df-row-px, 10px); }
+.pa-anahtar-d { all: unset; cursor: pointer; font-size: 10.5px; line-height: 16px; padding: 0 7px; opacity: .6; }
+.pa-anahtar-d:hover, .pa-anahtar-d:focus-visible { opacity: 1; }
+.pa-anahtar-d[data-secili="1"] { opacity: 1; background: rgba(127,127,127,.25); }
 `;
 
   function bicimKur() {
@@ -497,7 +537,8 @@
     // Sarılıyken alt satırlar emoji ve tarihin değil etiketlerin
     // hizasından başlar (P15, 0.2.2).
     const adKutu = ogeYap('span', 'pa-sohbet-ad');
-    const on = k.tarih ? (k.ad.match(/^(?:\S+\s+)?\d{6}\s*/) || [''])[0] : '';
+    const g = govde(k.ad);
+    const on = k.tarih ? k.ad.slice(0, k.ad.length - g.length) + (g.match(/^(?:\S+\s+)?\d{6}\s*/) || [''])[0] : '';
     if (on) adKutu.append(ogeYap('span', 'pa-on', on), ogeYap('span', 'pa-geri', k.ad.slice(on.length)));
     else adKutu.appendChild(ogeYap('span', 'pa-geri', k.ad));
     a.append(yuva, adKutu);
@@ -839,11 +880,83 @@
   }, true);
 
   /* ----------------------------------------------------------------
+     P16 · ANAHTARI KUR VE GÖRÜNÜMÜ UYGULA
+     Yer: kenar çubuğunda yalnız "Code" yazan düğüm (Claude / Code
+     geçişinin yanı). Bulunamazsa anahtar sohbet listesinin üstüne
+     konur. "Code" bir düğmenin ya da bağlantının içindeyse anahtar
+     onun içine değil yanına girer.
+     ---------------------------------------------------------------- */
+  function anahtarYeri() {
+    const kenar = document.querySelector(S.kenar);
+    if (!kenar) return null;
+    const yuru = document.createTreeWalker(kenar, NodeFilter.SHOW_TEXT);
+    for (let n = yuru.nextNode(); n; n = yuru.nextNode()) {
+      const e = n.parentElement;
+      if (n.data.trim() === 'Code' && e && !e.closest('#pa-panel, #pa-anahtar, ' + S.baglanti)) {
+        return e.closest('button, a') || e;
+      }
+    }
+    return null;
+  }
+
+  function anahtarKur() {
+    if (document.getElementById('pa-anahtar')) return;
+    const yer = anahtarYeri();
+    const cipa = cipaBul();
+    if (!yer && !cipa) return;
+    bicimKur();
+    const k = ogeYap('span', 'pa-anahtar' + (yer ? '' : ' pa-anahtar-blok'));
+    k.id = 'pa-anahtar';
+    k.setAttribute('role', 'group');
+    k.title = 'Sohbet listesi: claude.ai\'nin kendi listesi ya da Proje Ağacı';
+    for (const [kod, metin] of [['orijinal', 'Orijinal'], ['agac', 'Ağaç']]) {
+      const d = ogeYap('button', 'pa-anahtar-d', metin);
+      d.type = 'button';
+      d.dataset.kod = kod;
+      d.dataset.secili = gorunum === kod ? '1' : '0';
+      d.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        gorunumSec(kod);
+      });
+      k.appendChild(d);
+    }
+    if (yer) yer.after(k);
+    else cipa.parentElement.insertBefore(k, cipa);
+  }
+
+  function gorunumSec(kod) {
+    gorunum = kod;
+    try {
+      GM_setValue(GORUNUM_ANAHTAR, kod);
+    } catch (e) {
+      /* oturum içinde sürer */
+    }
+    document.querySelectorAll('#pa-anahtar .pa-anahtar-d').forEach((d) => {
+      d.dataset.secili = d.dataset.kod === kod ? '1' : '0';
+    });
+    if (kod === 'agac') kur(true);
+    else orijinalGoster();
+  }
+
+  function orijinalGoster() {
+    const panel = document.getElementById('pa-panel');
+    if (panel) panel.style.display = 'none';
+    const cipa = cipaBul();
+    if (cipa) cipa.style.display = '';
+  }
+
+  /* ----------------------------------------------------------------
      KUR · özgün listeyi gizle, panelin yerine koy
      Sol listeden kaybolan bir sohbet arşivlenmiş olabilir; o zaman
      arşiv yeniden okunur.
      ---------------------------------------------------------------- */
   function kur(zorla) {
+    anahtarKur();
+    if (gorunum === 'orijinal') {
+      orijinalGoster();
+      return true;
+    }
     const cipa = cipaBul();
     if (!cipa) return false;
     const yeni = sohbetleriTopla();
@@ -888,6 +1001,11 @@
   }
 
   function yenidenGerekli() {
+    if (!document.getElementById('pa-anahtar') && (anahtarYeri() || cipaBul())) return true;
+    if (gorunum === 'orijinal') {
+      const c = cipaBul();
+      return !!(c && c.style.display === 'none');
+    }
     const panel = document.getElementById('pa-panel');
     if (!panel) return true;
     const cipa = cipaBul();
