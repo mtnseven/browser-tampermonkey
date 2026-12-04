@@ -309,6 +309,11 @@ with sync_playwright() as p:
                              ('kod blogu', '#kk', 'backgroundColor', '--kod-zemin'), ('yazma kutusu', '#yk', 'backgroundColor', '--zemin-koyu'),
                              ('yer tutucu', '#yt', 'color', '--metin-placeholder')]:
         kontrol('yeni yapi ' + ad, css(yd, sec, oz) == yd_rgb(deg))
+    # 2.7.1: düğmenin rengi içindeki boya katmanıdır; Düğmeler zemini ona da iner (izin kutusu, Metin 04.12.2026)
+    yd.evaluate("__dinle['claude.ai:kullanici']('claude.ai:kullanici', null, {temalar: {'Göz': {nesneler: {dugmeler: {zemin: '#102030'}}}}}, true)"); yd.wait_for_timeout(150)
+    kontrol('dugme boya katmani dugme zeminini aldi', css(yd, '#izin-boya', 'backgroundColor') == css(yd, '#izin', 'backgroundColor') == 'rgb(16, 32, 48)')
+    yd.evaluate("__dinle['claude.ai:kullanici']('claude.ai:kullanici', null, null, true)"); yd.wait_for_timeout(150)
+    kontrol('dugme zemini yokken boya katmani sitenin rengi', css(yd, '#izin-boya', 'backgroundColor') == 'rgb(255, 255, 255)')
     yd.evaluate("__dinle['paletSecili']('paletSecili', 'Göz', 'Kağıt (açık)', true)"); yd.wait_for_timeout(150)
     kontrol('baska sekmedeki tema degisikligi geldi', css(yd, 'main', 'backgroundColor') == 'rgb(241, 236, 225)')
     yd.evaluate("__dinle['paletler']('paletler', null, {temalar: {'Kağıt (açık)': {degerler: {'--zemin-ana': '#102030'}}}}, true)"); yd.wait_for_timeout(150)

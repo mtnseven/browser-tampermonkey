@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.7.0
+// @version      2.7.1
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -23,7 +23,7 @@
 (function () {
   'use strict';
 
-  const SURUM = '2.7.0';
+  const SURUM = '2.7.1';
   const KISAYOL = 'Ctrl+Shift+Y';
   // Test sayfası site adını window.__ST_SITE ile verir; gerçek sitede tanımsızdır
   const SITE = String(window.__ST_SITE || location.hostname).replace(/^www\./, '');
@@ -1319,6 +1319,10 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       // Üç :root öneki nesne ayarını temanın ve otomatik haritanın işaret kurallarından
       // (:root [data-st-y], 0,2,0) güçlü kılar; Google'da Yazı rengi ezilmiyordu (2.6.0)
       if (d.length) css += `:root:root:root :is(${n.secici}) { ${d.join('; ')}; }\n`;
+      // claude.ai düğmesinin rengi kendi zemini değil, içindeki boya katmanıdır
+      // ([data-cds-part="paint"], -z-1); zemin ona da iner. Yoksa izin kutusundaki
+      // "Her zaman izin ver" beyaz boyada açık yazıyla okunmaz kalır (2.7.1, Metin 04.12.2026)
+      if (o.zemin) css += `:root:root:root :is(${n.secici}) [data-cds-part="paint"] { background: ${o.zemin} !important; }\n`;
       const a = bildirimler(o, true);
       if (a.length) css += `:root:root:root :is(${n.secici}) :not(h1, h2, h3, h4, svg, svg *) { ${a.join('; ')}; }\n`;
     }
