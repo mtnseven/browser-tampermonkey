@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.11.0
+// @version      2.12.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -1821,10 +1821,28 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
 .es-ust .es-cihaz { margin-right: auto; color: var(--p-yazi2); }
 .es-kart { margin: 4px 8px 6px; padding: 6px 8px; border: 1px solid var(--p-cizgi2); border-radius: 6px; background: var(--p-zemin); }
 .es-ad { font-weight: 700; color: var(--p-yazi); margin-bottom: 2px; }
-.es-sat { color: var(--p-yazi2); white-space: pre; font-size: .92em; }
+.es-sat { color: var(--p-yazi2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92em; }
 .es-dug { display: flex; gap: 4px; justify-content: flex-end; align-items: center; margin-top: 4px; }
 .es-fark { margin-right: auto; color: var(--p-uyari); font-size: .88em; }
 .es-hep { justify-content: center; }
+/* ---- 2.12.0 · tam sayfa ayarlar ---- */
+.acilir.ayar-sayfa { top: 0; left: 0; right: 0; bottom: 0; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: var(--p-zemin); z-index: 6; overflow: hidden; }
+.acilir.ayar-sayfa.acik { display: flex; flex-direction: column; }
+.ayar-bas { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--p-cubuk); border-bottom: 1px solid var(--p-cizgi); }
+.ayar-bas button { padding: 4px 10px; border-radius: 6px; }
+.ayar-baslik { font-weight: 700; font-size: 1.1em; letter-spacing: .03em; }
+.ayar-ic { flex: 1; min-height: 0; display: flex; }
+.acilir.ayar-sayfa .menu-sekme { flex: none; width: 112px; flex-direction: column; position: static; margin: 0; padding: 10px 6px; gap: 4px; border-bottom: 0; border-right: 1px solid var(--p-cizgi); background: var(--p-cubuk); }
+.acilir.ayar-sayfa .menu-sekme button { flex: none; text-align: left; padding: 9px 8px; border: 0; border-left: 3px solid transparent; border-radius: 6px; background: none; color: var(--p-yazi2); }
+.acilir.ayar-sayfa .menu-sekme button:hover { background: var(--p-kutu); color: var(--p-yazi); }
+.acilir.ayar-sayfa .menu-sekme button.s { background: var(--p-kutu); color: var(--p-yazi); border-left-color: var(--p-vurgu); font-weight: 700; }
+.ayar-govde { flex: 1; min-width: 0; overflow-y: auto; padding: 6px 10px 14px; }
+.acilir.ayar-sayfa .bas { padding: 12px 2px 6px; color: var(--p-vurgu); font-weight: 700; letter-spacing: .05em; }
+.acilir.ayar-sayfa .oge { background: var(--p-kutu); border: 1px solid var(--p-cizgi); border-radius: 8px; padding: 8px 10px; margin-bottom: 5px; white-space: normal; line-height: 1.35; }
+.acilir.ayar-sayfa .oge:hover:not(:disabled) { border-color: var(--p-vurgu); background: var(--p-kutu); }
+.acilir.ayar-sayfa .oge.secili { border-color: var(--p-vurgu); }
+.acilir.ayar-sayfa .sira { padding: 4px 2px; }
+.acilir.ayar-sayfa .es-kart { margin: 4px 0 6px; border-radius: 8px; }
 `;
 
   let kok, kap, panelEl, acilirEl, taslakEl, secimEl, ayarEl, bolgeLb, nesneLb, isaretKat, temaSec, geriB, ileriB, gecmisB, menuB, cokluB, dosyaGirdi;
@@ -2387,7 +2405,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
   }
   function acilirKapat() {
     durum.acilir = null;
-    if (acilirEl) { acilirEl.classList.remove('acik'); acilirEl.replaceChildren(); }
+    if (acilirEl) { acilirEl.classList.remove('acik', 'ayar-sayfa'); acilirEl.replaceChildren(); }
     if (kok) cubukBoya();
   }
   function gecmisCiz() {
@@ -2400,6 +2418,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
       const b = dug(`${saat(g.z)}  ${g.etiket}`, g.etiket, () => gecmiseGit(i), 'oge' + (i === gecmis.konum ? ' konum' : '') + (i > gecmis.konum ? ' ileri' : ''));
       ogeler.push(b);
     });
+    acilirEl.classList.remove('ayar-sayfa');
     acilirEl.replaceChildren(...ogeler);
     const k = acilirEl.querySelector('.konum');
     if (k) k.scrollIntoView({ block: 'nearest' });
@@ -2418,7 +2437,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
     const cubuk = el('div', 'menu-sekme');
     cubuk.setAttribute('role', 'tablist');
     for (const [sk, ad] of MENU_SEKMELERI) {
-      const d = dug(ad, '', () => { depo.menuSekme = sk; yaz('menuSekme', sk); menuCiz(); acilirEl.scrollTop = 0; }, sk === depo.menuSekme ? 's' : '');
+      const d = dug(ad, '', () => { depo.menuSekme = sk; yaz('menuSekme', sk); menuCiz(); const g = acilirEl.querySelector('.ayar-govde'); if (g) g.scrollTop = 0; }, sk === depo.menuSekme ? 's' : '');
       d.setAttribute('role', 'tab');
       d.setAttribute('aria-selected', String(sk === depo.menuSekme));
       d.dataset.sekme = sk;
@@ -2535,7 +2554,14 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
         'Telefonda: uzun basma = seç · Çoklu düğmesi = birden çok seçim']) sat('Kısayol', k);
       o.push(kart);
     }
-    acilirEl.replaceChildren(cubuk, ...o);
+    // 2.12.0 tam sayfa ayarlar (Metin 05.12.2026: "alttaki yer görünüyor ... Daha böyle çarpıcı modern olsun"):
+    // panelin tamamını kaplar; üstte ← Geri, solda dikey sekmeler, sağda kartlar
+    const ust = el('div', 'ayar-bas');
+    ust.append(dug('← Geri', 'Ayarları kapat (Esc)', acilirKapat), el('span', 'ayar-baslik', 'Ayarlar'));
+    const ic = el('div', 'ayar-ic'), govde = el('div', 'ayar-govde');
+    govde.append(...o); ic.append(cubuk, govde);
+    acilirEl.classList.add('ayar-sayfa');
+    acilirEl.replaceChildren(ust, ic);
   }
 
   let fontSuzgecMetni = '';
@@ -2605,6 +2631,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
       });
       s3.append(dug('Dosyadan', 'Bilgisayardan yazı tipi dosyası', () => dosya.click()), dosya);
       o.push(s3);
+      acilirEl.classList.remove('ayar-sayfa');
       acilirEl.replaceChildren(...o);
       const gozcu = 'IntersectionObserver' in window ? new IntersectionObserver(g => {
         for (const x of g) if (x.isIntersecting) { const f = fontBilgi(x.target.dataset.ad); if (f) onizlemeYukle(f); gozcu.unobserve(x.target); }

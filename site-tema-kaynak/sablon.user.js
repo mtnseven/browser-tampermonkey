@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.11.0
+// @version      2.12.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -1484,7 +1484,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
   }
   function acilirKapat() {
     durum.acilir = null;
-    if (acilirEl) { acilirEl.classList.remove('acik'); acilirEl.replaceChildren(); }
+    if (acilirEl) { acilirEl.classList.remove('acik', 'ayar-sayfa'); acilirEl.replaceChildren(); }
     if (kok) cubukBoya();
   }
   function gecmisCiz() {
@@ -1497,6 +1497,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       const b = dug(`${saat(g.z)}  ${g.etiket}`, g.etiket, () => gecmiseGit(i), 'oge' + (i === gecmis.konum ? ' konum' : '') + (i > gecmis.konum ? ' ileri' : ''));
       ogeler.push(b);
     });
+    acilirEl.classList.remove('ayar-sayfa');
     acilirEl.replaceChildren(...ogeler);
     const k = acilirEl.querySelector('.konum');
     if (k) k.scrollIntoView({ block: 'nearest' });
@@ -1515,7 +1516,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     const cubuk = el('div', 'menu-sekme');
     cubuk.setAttribute('role', 'tablist');
     for (const [sk, ad] of MENU_SEKMELERI) {
-      const d = dug(ad, '', () => { depo.menuSekme = sk; yaz('menuSekme', sk); menuCiz(); acilirEl.scrollTop = 0; }, sk === depo.menuSekme ? 's' : '');
+      const d = dug(ad, '', () => { depo.menuSekme = sk; yaz('menuSekme', sk); menuCiz(); const g = acilirEl.querySelector('.ayar-govde'); if (g) g.scrollTop = 0; }, sk === depo.menuSekme ? 's' : '');
       d.setAttribute('role', 'tab');
       d.setAttribute('aria-selected', String(sk === depo.menuSekme));
       d.dataset.sekme = sk;
@@ -1632,7 +1633,14 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
         'Telefonda: uzun basma = seç · Çoklu düğmesi = birden çok seçim']) sat('Kısayol', k);
       o.push(kart);
     }
-    acilirEl.replaceChildren(cubuk, ...o);
+    // 2.12.0 tam sayfa ayarlar (Metin 05.12.2026: "alttaki yer görünüyor ... Daha böyle çarpıcı modern olsun"):
+    // panelin tamamını kaplar; üstte ← Geri, solda dikey sekmeler, sağda kartlar
+    const ust = el('div', 'ayar-bas');
+    ust.append(dug('← Geri', 'Ayarları kapat (Esc)', acilirKapat), el('span', 'ayar-baslik', 'Ayarlar'));
+    const ic = el('div', 'ayar-ic'), govde = el('div', 'ayar-govde');
+    govde.append(...o); ic.append(cubuk, govde);
+    acilirEl.classList.add('ayar-sayfa');
+    acilirEl.replaceChildren(ust, ic);
   }
 
   let fontSuzgecMetni = '';
@@ -1702,6 +1710,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       });
       s3.append(dug('Dosyadan', 'Bilgisayardan yazı tipi dosyası', () => dosya.click()), dosya);
       o.push(s3);
+      acilirEl.classList.remove('ayar-sayfa');
       acilirEl.replaceChildren(...o);
       const gozcu = 'IntersectionObserver' in window ? new IntersectionObserver(g => {
         for (const x of g) if (x.isIntersecting) { const f = fontBilgi(x.target.dataset.ad); if (f) onizlemeYukle(f); gozcu.unobserve(x.target); }
