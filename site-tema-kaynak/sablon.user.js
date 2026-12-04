@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.10.1
+// @version      2.11.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -1559,13 +1559,39 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       oge('Taramayı panoya kopyala', () => { panoya(JSON.stringify(taramaPaketi(), null, 1)); bildir('Tarama panoya kopyalandı'); });
       oge('Taramayı temizle', () => { yaz(SK('tarama'), null); menuCiz(); bildir('Tarama temizlendi'); });
     }
-    bas('EŞİTLEME (cihazlar arası)', 'esitleme');
+    bas('EŞİTLEME · bağlantı ayrı, çek / yükle elle', 'esitleme');
     if (!es.adres) oge('Kapalı · açmak için eşitleme kapısının sayfasını bu cihazda bir kez aç', () => bildir('Kapı adresi betikte yazmaz; kapının sayfası açılınca bu cihaz öğrenir'), '', 'Kapı sayfası açılınca Site Tema sorar ve eşitlemeyi açar');
     else {
-      oge(`Durum: ${esDurumMetni()} · şimdi eşitle`, () => { esitleCek(true); setTimeout(menuCiz, 1500); }, '', 'Temalar her değişiklikten birkaç saniye sonra gider; öteki cihazın değişikliği sayfa açılınca ve 5 dakikada bir gelir');
+      const sonra = f => async () => { await f(); menuCiz(); };
+      if (depo.menuSekme === 'esitleme' && !es.okuyor && (!es.okundu || Date.now() - es.okundu > 30000)) { es.okuyor = true; esSunucuOku(false).finally(() => { es.okuyor = false; menuCiz(); }); }
+      const ust = el('div', 'sira es-ust');
+      ust.append(el('span', 'es-bagli', es.durum === 'giris' ? '🔴 Giriş gerekiyor' : es.durum === 'hata' ? '🟠 Ulaşılamadı' : '🟢 Bağlı'),
+        el('span', 'es-cihaz', 'Bu cihaz: ' + cihazAdi()),
+        dug('Ad ✎', 'Bu cihazın adı (Ev bilgisayarı, Tablet...)', () => { const a = prompt('Bu cihazın adı:', cihazAdi()); if (a === null) return; yaz('esitle:cihaz', a.trim().slice(0, 40)); menuCiz(); }),
+        dug('↻', 'Sunucuyu yeniden oku', sonra(() => esSunucuOku(true))));
+      o.push(kapa(ust));
       if (es.durum === 'giris') oge('Sunucuya giriş yap (yeni sekmede)', esGiris);
-      if (oku('esitle:onceki', null)) oge('Son eşitlemeden önceki hâline dön', esGeriAl, '', 'Başka cihazdan gelen kayıt bu cihazdakinin üstüne yazıldıysa eskisi geri gelir ve öteki cihazlara da gider');
-      oge('Bu cihazda eşitlemeyi kapat', () => { if (!confirm('Bu cihazda eşitleme kapansın mı? Temalar bu cihazda kalır.')) return; es.adres = ''; yaz('esitle:adres', ''); menuCiz(); bildir('Eşitleme bu cihazda kapandı'); });
+      const yerelK = esitleTopla(), adlar = [...new Set(esTemaAdlari(yerelK).concat(es.sunucu ? esTemaAdlari(es.sunucu.kayitlar) : []))];
+      bas('TEMALAR · her biri ayrı', 'esitleme');
+      if (!es.sunucu) o.push(kapa(el('div', 'bilgi', es.okuyor ? 'Sunucu okunuyor…' : 'Sunucu okunmadı · ↻')));
+      for (const ad of adlar) {
+        const kart = el('div', 'es-kart'), durumK = es.sunucu ? esKarsilastir(ad) : '';
+        kart.append(el('div', 'es-ad', ad), el('div', 'es-sat', 'Bu cihaz  : ' + (Object.keys(esTemaParca(yerelK, ad)).length ? (durumK === 'aynı' ? '= sunucuyla aynı' : 'var') : '—')),
+          el('div', 'es-sat', 'Sunucu    : ' + (es.sunucu && Object.keys(esTemaParca(es.sunucu.kayitlar, ad)).length ? esKaynak(ad) : '—')));
+        const d = el('div', 'es-dug');
+        d.append(dug('⬇ Çek', 'Sunucudaki hâl bu cihaza gelsin', sonra(() => esTemaCek(ad))), dug('⬆ Yükle', 'Bu cihazdaki hâl sunucuya gitsin', sonra(() => esTemaYukle(ad))));
+        if (durumK && durumK !== 'aynı') d.prepend(el('span', 'es-fark', durumK));
+        kart.append(d);
+        o.push(kapa(kart));
+      }
+      const hep = el('div', 'sira es-hep');
+      hep.append(dug('⬇ Hepsini çek', 'Sunucudaki bütün temalar ve ayarlar bu cihaza', sonra(esHepsiniCek)), dug('⬆ Hepsini yükle', 'Bu cihazın bütün temaları ve ayarları sunucuya', sonra(esHepsiniYukle)));
+      o.push(kapa(hep));
+      if (oku('esitle:onceki', null)) oge('↶ Geri al: son çekmeden önceki hâle dön (yalnız bu cihaz)', sonra(esGeriAl));
+      bas('SUNUCU GEÇMİŞİ · eski bir hâli çek', 'esitleme');
+      if (es.gecmis && es.gecmis.length) for (const g of es.gecmis.slice(0, 40)) oge(`⬇ ${g.surum}. sürüm · ${g.cihaz || '?'} · ${esSaat(g.zaman)}`, sonra(() => esSurumCek(g.surum)), '', 'Bu sürümün bütün temaları ve ayarları bu cihaza gelir');
+      else o.push(kapa(el('div', 'bilgi', es.gecmis ? 'Geçmiş boş' : 'Geçmiş için sunucu güncellenmeli (esitle_kur.sh)')));
+      oge('Bağlantıyı kes (bu cihaz)', () => { if (!confirm('Bu cihazın bağlantısı kesilsin mi? Temalar bu cihazda kalır.')) return; es.adres = ''; yaz('esitle:adres', ''); menuCiz(); bildir('Eşitleme bu cihazda kapandı'); });
     }
     bas('AYAR DOSYASI', 'dosya');
     oge('Tümünü dosyaya kaydet (bütün siteler, temalar, panel)', dosyayaKaydet);
@@ -2837,14 +2863,18 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
      adres, kapının sayfası bu cihazda açılınca sayfadaki meta etiketinden
      öğrenilir. Eşitlenen: tema, palet, nesne, panel teması, yazı tipi; cihaza
      ait olan (panel açık/genişlik, ◐ konumu, seçim, geçmiş, tarama) eşitlenmez.
-     Çakışmada son değişiklik kazanır; sunucu son 30 sürümü saklar, üzerine
-     yazılan bu cihaz hâli ☰ → "Son eşitlemeden önceki hâline dön" ile gelir.
+     2.11.0: kendiliğinden gönderme / çekme kaldırıldı (Metin 05.12.2026); bağlantı
+     ayrı, her tema ☰ → Eşitleme'de elle Çek / Yükle; sunucu 500 sürüm saklar,
+     geçmişteki her sürüm çekilebilir. esitleGonder / esitleCek / esitleKatil
+     artık çağrılmaz (2.8.0 akışı, kayıt için duruyor).
      ================================================================ */
   const ESITLE_KAYIT = /(:kullanici|:siteTema|:kapali)$|^(paletler|paletSecili|yeniSiteKapali|panelTema|panelOzel|panelTemalar|panelSilinen|favFontlar|fontVeri|panelYazi)$/;
   const es = { adres: oku('esitle:adres', ''), surum: 0, kirli: false, durum: 'bekliyor', ayrinti: '', son: oku('esitle:son', 0), uyguluyor: false, gonderSaat: 0, cekiliyor: false, gonderiliyor: false, sonCekme: 0, girisUyarildi: false };
   const esYukle = () => { es.surum = oku('esitle:surum', 0) || 0; es.kirli = !!oku('esitle:kirli', false); };
   esYukle();
-  const cihazAdi = () => (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Telefon' : 'Bilgisayar') + ' · ' + ((navigator.userAgent.match(/(Firefox|Edg|OPR|YaBrowser|Chrome)\//) || [, 'tarayıcı'])[1]).replace('Edg', 'Edge');
+  const cihazVarsayilan = () => (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Telefon' : 'Bilgisayar') + ' · ' + ((navigator.userAgent.match(/(Firefox|Edg|OPR|YaBrowser|Chrome)\//) || [, 'tarayıcı'])[1]).replace('Edg', 'Edge');
+  // 2.11.0: cihaz adını Metin verir (Ev bilgisayarı, Tablet...); eşitlenmez
+  const cihazAdi = () => oku('esitle:cihaz', '') || cihazVarsayilan();
   function esitleTopla() {
     const k = {};
     for (const a of tumAnahtarlar()) if (ESITLE_KAYIT.test(a)) { const v = oku(a, undefined); if (v !== undefined && v !== null) k[a] = v; }
@@ -2855,11 +2885,11 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     const saat = es.son ? new Date(es.son).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—';
     return ({ tamam: `güncel · sürüm ${es.surum} · ${saat}`, giris: 'sunucu girişi gerekiyor', hata: 'ulaşılamadı (' + es.ayrinti + ')', bekliyor: 'bekliyor' })[es.durum] + (es.kirli ? ' · gönderilecek değişiklik var' : '');
   }
-  function esIstek(yontem, govde) {
+  function esIstek(yontem, govde, ek) {
     return new Promise(coz => {
       try {
         GM_xmlhttpRequest({
-          method: yontem, url: es.adres, timeout: 30000,
+          method: yontem, url: es.adres + (ek || ''), timeout: 30000,
           headers: govde ? { 'Content-Type': 'application/json' } : {},
           data: govde ? JSON.stringify(govde) : undefined,
           onload: r => {
@@ -2946,14 +2976,123 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       else { es.son = Date.now(); yaz('esitle:son', es.son); esDurum('tamam'); if (elle) bildir('Temalar güncel (sürüm ' + es.surum + ')'); }
     } finally { es.cekiliyor = false; }
   }
+  /* ---- 2.11.0 · ELLE ÇEK / YÜKLE (Metin 05.12.2026: "Bağlantı ayrı olacak ...
+     sunucudaki veriyi kendime çekmek istediğim zaman ayrı, elimdekini sunucuya
+     yüklemek için ayrı şeye bassam" ; "oradan mı buradan mı ... seçebileyim").
+     Tema = paletler.temalar[ad] + her "<site>:kullanici".temalar[ad].
+     Sunucu kaydında _kaynak[ad] = {cihaz, zaman}: o temayı en son kim yükledi. ---- */
+  const esTemaAnahtar = a => a === 'paletler' || /:kullanici$/.test(a);
+  function esTemaAdlari(k) {
+    const adlar = new Set();
+    for (const [a, v] of Object.entries(k || {})) if (esTemaAnahtar(a) && v && v.temalar) for (const t of Object.keys(v.temalar)) adlar.add(t);
+    return [...adlar].sort((x, y) => x.localeCompare(y, 'tr'));
+  }
+  function esTemaParca(k, ad) {
+    const p = {};
+    for (const [a, v] of Object.entries(k || {})) if (esTemaAnahtar(a) && v && v.temalar && v.temalar[ad] !== undefined) p[a] = v.temalar[ad];
+    return p;
+  }
+  const esSiraliJson = v => JSON.stringify(v, (a, d) => d && typeof d === 'object' && !Array.isArray(d) ? Object.keys(d).sort().reduce((o, x) => (o[x] = d[x], o), {}) : d);
+  function esKarsilastir(ad) {
+    const y = esTemaParca(esitleTopla(), ad), sv = es.sunucu ? esTemaParca(es.sunucu.kayitlar, ad) : {};
+    const yv = Object.keys(y).length, svv = Object.keys(sv).length;
+    if (!svv) return 'yalnız bu cihazda';
+    if (!yv) return 'yalnız sunucuda';
+    return esSiraliJson(y) === esSiraliJson(sv) ? 'aynı' : 'farklı';
+  }
+  const esSaat = z => { const d = new Date(String(z).replace(' ', 'T')); return isNaN(d) ? String(z || '') : d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  function esKaynak(ad) {
+    const j = es.sunucu; if (!j) return '';
+    const k = j.kayitlar && j.kayitlar._kaynak && j.kayitlar._kaynak[ad];
+    return k ? `${k.cihaz} · ${esSaat(k.zaman)}` : `${j.cihaz || '?'} · ${esSaat(j.zaman)}`;
+  }
+  async function esSunucuOku(elle) {
+    if (!es.adres) return null;
+    const [r, g] = [await esIstek('GET'), await esIstek('GET', null, '/gecmis')];
+    if (esSonuc(r, elle)) return null;
+    es.sunucu = r.kod === 200 && r.j && r.j.surum ? r.j : { surum: 0, kayitlar: {} };
+    es.gecmis = g.kod === 200 && Array.isArray(g.j) ? g.j : null;
+    es.okundu = Date.now(); esDurum('tamam');
+    return es.sunucu;
+  }
+  function esOnceKaydet() { yaz('esitle:onceki', { zaman: Date.now(), kayitlar: esitleTopla() }); }
+  async function esTemaCek(ad) {
+    const j = await esSunucuOku(true); if (!j) return;
+    const sv = esTemaParca(j.kayitlar, ad);
+    if (!Object.keys(sv).length) { bildir(`Sunucuda "${ad}" yok`); return; }
+    if (Object.keys(esTemaParca(esitleTopla(), ad)).length && !confirm(`"${ad}" teması:\n${esKaynak(ad)} hâli, ${cihazAdi()} (bu cihaz) hâlinin üstüne yazılacak.\n\nÖnceki hâl ☰ → Eşitleme → Geri al ile döner.`)) return;
+    esOnceKaydet();
+    es.uyguluyor = true;
+    try {
+      for (const [a, deger] of Object.entries(sv)) {
+        const yerel = oku(a, null) || Object.assign({}, j.kayitlar[a], { temalar: {} });
+        yerel.temalar = Object.assign({}, yerel.temalar, { [ad]: deger });
+        const svOzel = (j.kayitlar[a] && j.kayitlar[a].ozelNesneler) || [];
+        if (svOzel.length) { const var_ = new Set((yerel.ozelNesneler || []).map(x => x.id)); yerel.ozelNesneler = (yerel.ozelNesneler || []).concat(svOzel.filter(x => !var_.has(x.id))); }
+        yaz(a, yerel);
+      }
+    } finally { es.uyguluyor = false; }
+    depoTazele(); bildir(`"${ad}" sunucudan geldi (${esKaynak(ad)})`);
+  }
+  async function esPut(kayitlar, taban) {
+    const r = await esIstek('PUT', { taban, cihaz: cihazAdi(), kayitlar });
+    if (esSonuc(r, true)) return null;
+    if (r.kod === 409) return 409;
+    if (r.kod !== 200 || !r.j || !r.j.surum) { bildir('Yüklenemedi (HTTP ' + r.kod + ')'); return null; }
+    es.surum = r.j.surum; es.son = Date.now(); yaz('esitle:surum', es.surum); yaz('esitle:son', es.son);
+    return r.j.surum;
+  }
+  async function esTemaYukle(ad, deneme) {
+    const j = await esSunucuOku(true); if (!j) return;
+    const yerel = esitleTopla(), yp = esTemaParca(yerel, ad);
+    if (!Object.keys(yp).length) { bildir(`Bu cihazda "${ad}" yok`); return; }
+    if (!deneme && Object.keys(esTemaParca(j.kayitlar, ad)).length && !confirm(`"${ad}" teması:\n${cihazAdi()} (bu cihaz) hâli, sunucudaki ${esKaynak(ad)} hâlinin üstüne yazılacak.\n\nSunucu eski hâli geçmişte saklar.`)) return;
+    const k = JSON.parse(JSON.stringify(j.kayitlar || {}));
+    for (const [a, deger] of Object.entries(yp)) {
+      if (!k[a]) k[a] = Object.assign({}, yerel[a], { temalar: {} });
+      k[a].temalar = Object.assign({}, k[a].temalar, { [ad]: deger });
+      const yOzel = yerel[a].ozelNesneler || [];
+      if (yOzel.length) { const var_ = new Set((k[a].ozelNesneler || []).map(x => x.id)); k[a].ozelNesneler = (k[a].ozelNesneler || []).concat(yOzel.filter(x => !var_.has(x.id))); }
+    }
+    k._kaynak = Object.assign({}, k._kaynak, { [ad]: { cihaz: cihazAdi(), zaman: new Date().toISOString() } });
+    const s = await esPut(k, j.surum || 0);
+    if (s === 409 && !deneme) return esTemaYukle(ad, true);
+    if (s && s !== 409) { await esSunucuOku(); bildir(`"${ad}" sunucuya yüklendi (sürüm ${s})`); }
+  }
+  async function esHepsiniYukle() {
+    const j = await esSunucuOku(true); if (!j) return;
+    if (j.surum && !confirm(`Bu cihazın (${cihazAdi()}) bütün temaları ve ayarları sunucudakinin (${j.cihaz || '?'} · ${esSaat(j.zaman)}) üstüne yazılacak.\n\nSunucu eski hâli geçmişte saklar.`)) return;
+    const k = esitleTopla(), z = new Date().toISOString();
+    k._kaynak = Object.assign({}, j.kayitlar && j.kayitlar._kaynak);
+    for (const ad of esTemaAdlari(k)) k._kaynak[ad] = { cihaz: cihazAdi(), zaman: z };
+    const s = await esPut(k, j.surum || 0);
+    if (s && s !== 409) { es.kirli = false; yaz('esitle:kirli', false); await esSunucuOku(); bildir('Hepsi sunucuya yüklendi (sürüm ' + s + ')'); }
+    else if (s === 409) bildir('Arada başka cihaz yükledi; yeniden dene');
+  }
+  function esKayitAl(j, metin) {
+    if (!j || !j.kayitlar) return;
+    if (!confirm(metin + '\n\nÖnceki hâl ☰ → Eşitleme → Geri al ile döner.')) return;
+    esOnceKaydet(); esKayitlariYaz(j.kayitlar);
+    es.kirli = false; yaz('esitle:kirli', false); depoTazele();
+    bildir('Sunucudan geldi: ' + (j.cihaz || '?') + ' · ' + esSaat(j.zaman));
+  }
+  async function esHepsiniCek() {
+    const j = await esSunucuOku(true); if (!j || !j.surum) { if (j) bildir('Sunucu boş'); return; }
+    esKayitAl(j, `Sunucudaki bütün temalar ve ayarlar (${j.cihaz || '?'} · ${esSaat(j.zaman)}) bu cihazın (${cihazAdi()}) üstüne yazılacak.`);
+  }
+  async function esSurumCek(n) {
+    const r = await esIstek('GET', null, '/' + n);
+    if (esSonuc(r, true)) return;
+    if (r.kod !== 200 || !r.j) { bildir('Sürüm ' + n + ' okunamadı'); return; }
+    esKayitAl(r.j, `Sunucudaki ${n}. sürüm (${r.j.cihaz || '?'} · ${esSaat(r.j.zaman)}) bu cihazın (${cihazAdi()}) üstüne yazılacak.`);
+  }
   function esGeriAl() {
     const o = oku('esitle:onceki', null);
-    if (!o || !o.kayitlar || !confirm('Son eşitlemeden önceki hâl geri gelsin mi? Öteki cihazlar da bu hâli alır.')) return;
+    if (!o || !o.kayitlar || !confirm('Son çekmeden önceki hâl bu cihaza geri gelsin mi? Sunucuya gitmez.')) return;
     yaz('esitle:onceki', null);
     esKayitlariYaz(o.kayitlar);
     depoTazele();
-    es.kirli = true; yaz('esitle:kirli', true);
-    esitleGonder(true);
+    bildir('Önceki hâl geri geldi');
   }
   // İlk katılım: bu cihazda kendi teması varsa hangisinin kalacağı bir kez sorulur
   async function esitleKatil() {
@@ -2976,26 +3115,22 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     if (!m || !(location.protocol === 'https:' || location.hostname === '127.0.0.1')) return false;
     let adres = '';
     try { adres = new URL(m.content, location.href).href; if (new URL(adres).origin !== location.origin) return false; } catch (e) { return false; }
-    if (es.adres === adres) { esDurum(es.durum); esitleCek(true); return true; }
-    if (!confirm(`Site Tema: bu cihazdaki temalar ${location.host} üzerinden öteki cihazlarla eşitlensin mi?`)) return true;
+    if (es.adres === adres) { esDurum('tamam'); return true; }
+    if (!confirm(`Site Tema: bu cihaz ${location.host} sunucusuna bağlansın mı?\n\nBağlanmak hiçbir temayı göndermez, almaz. Çek ve Yükle ☰ → Eşitleme'de, elle.`)) return true;
     es.adres = adres; yaz('esitle:adres', adres); yaz('esitle:surum', 0); yaz('esitle:kirli', false); esYukle();
-    esDurum('bekliyor');
-    esitleKatil();
+    esDurum('tamam');
+    bildir('Bağlandı. Temalar ☰ → Eşitleme\'den elle çekilir / yüklenir');
     return true;
   }
+  // 2.11.0: kendiliğinden gönderme ve çekme yok; yalnız değişiklik işaretlenir
   esitleIzle = k => {
     if (!es.adres || es.uyguluyor || !ESITLE_KAYIT.test(k)) return;
     if (!es.kirli) { es.kirli = true; yaz('esitle:kirli', true); }
-    clearTimeout(es.gonderSaat);
-    es.gonderSaat = setTimeout(() => esitleGonder(), 4000);
   };
   // Betik document-start'ta başlar; kapının meta etiketi ve durum satırı belge okununca vardır
   const belgeHazir = fn => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn, { once: true }) : fn();
   belgeHazir(() => {
-    if (esKapiSayfasi() || !es.adres) return;
-    setTimeout(() => esitleCek(), 1500);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - es.sonCekme > 60000) esitleCek(); });
-    setInterval(() => { if (!document.hidden) esitleCek(); }, 300000);
+    esKapiSayfasi();
   });
 
   // Tampermonkey menüsü

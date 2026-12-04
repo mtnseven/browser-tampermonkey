@@ -8,13 +8,16 @@
 #                       kapı adresini öğrenir ve bu cihazda eşitlemeyi açar
 #   GET  /v1/<ad>       son kayıt: {"surum", "zaman", "cihaz", "kayitlar"}; boşsa 404 {"surum": 0}
 #   PUT  /v1/<ad>       {"taban", "cihaz", "kayitlar"}; taban son sürüm değilse 409 {"surum"}
-#                       Her yazım <kok>/<ad>/surum_NNNNNN.json olarak da saklanır (son 30).
+#                       Her yazım <kok>/<ad>/surum_NNNNNN.json olarak da saklanır (son 500).
+#   GET  /v1/<ad>/gecmis    saklanan sürümler, yeniden eskiye: [{"surum", "zaman", "cihaz"}] (2.11.0)
+#   GET  /v1/<ad>/<n>       saklanan n. sürümün tamamı (2.11.0)
 import argparse, html, json, os, re, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AD = re.compile(r'^/v1/([a-z0-9-]{1,40})$')
+AD_EK = re.compile(r'^/v1/([a-z0-9-]{1,40})/(gecmis|[0-9]{1,9})$')
 SINIR = 25 * 1024 * 1024
-TUT = 30
+TUT = 500
 KILIT = threading.Lock()
 KOK = '/srv/esitle'
 OZET = {}  # ad -> (surum, zaman, cihaz); büyük dosya her istekte çözülmesin
@@ -91,6 +94,28 @@ class Kapi(BaseHTTPRequestHandler):
             s, z, c = ozet('site-tema')
             metin = f'sürüm {s} · {z} · {c}' if s else 'henüz yok (ilk cihaz gönderecek)'
             return self.gonder(200, SAYFA.replace('{ozet}', html.escape(metin)), 'text/html; charset=utf-8')
+        e = AD_EK.match(yol)
+        if e:
+            gecmis = os.path.join(KOK, e.group(1))
+            if e.group(2) == 'gecmis':
+                liste = []
+                try:
+                    adlar = sorted((x for x in os.listdir(gecmis) if x.startswith('surum_')), reverse=True)
+                except OSError:
+                    adlar = []
+                for x in adlar:
+                    try:
+                        with open(os.path.join(gecmis, x), encoding='utf-8') as f:
+                            j = json.load(f)
+                        liste.append({'surum': j.get('surum'), 'zaman': j.get('zaman'), 'cihaz': j.get('cihaz')})
+                    except (OSError, ValueError):
+                        pass
+                return self.gonder(200, liste)
+            try:
+                with open(os.path.join(gecmis, 'surum_%06d.json' % int(e.group(2))), 'rb') as f:
+                    return self.gonder(200, f.read())
+            except OSError:
+                return self.gonder(404, {'hata': 'yok'})
         m = AD.match(yol)
         if not m:
             return self.gonder(404, {'hata': 'yok'})

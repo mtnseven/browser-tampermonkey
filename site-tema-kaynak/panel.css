@@ -164,3 +164,12 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
 /* ---- 2.10.0 · sıkıştırma ve boyut çubuğu ---- */
 .olcek { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px 4px; border-top: 1px solid var(--p-cizgi); background: var(--p-cubuk); color: var(--p-yazi3); font-size: .86em; }
 .olcek .d { flex: none; width: 3.2em; text-align: right; }
+/* ---- 2.11.0 · elle eşitleme kartları ---- */
+.es-ust { gap: 6px; }
+.es-ust .es-cihaz { margin-right: auto; color: var(--p-yazi2); }
+.es-kart { margin: 4px 8px 6px; padding: 6px 8px; border: 1px solid var(--p-cizgi2); border-radius: 6px; background: var(--p-zemin); }
+.es-ad { font-weight: 700; color: var(--p-yazi); margin-bottom: 2px; }
+.es-sat { color: var(--p-yazi2); white-space: pre; font-size: .92em; }
+.es-dug { display: flex; gap: 4px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+.es-fark { margin-right: auto; color: var(--p-uyari); font-size: .88em; }
+.es-hep { justify-content: center; }
