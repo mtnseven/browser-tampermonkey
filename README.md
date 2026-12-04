@@ -82,6 +82,8 @@ python3 dene.py ../../site-tema.user.js http://127.0.0.1:8766/ /tmp
 
 Panelin bütün görünümü `site-tema-kaynak/panel.css` dosyasındadır. `site-tema-kaynak/onizleme.html` derlenmiş betiği sahte bir sayfada panel açık hâlde çalıştırır ve `panel.css`'i her saniye yeniden okur: dosya kaydedilince panel derleme beklemeden yeni görünümle çizilir. Sayfa yerel sunucudan açılır (VS Code Live Preview ya da depo kökünde `python3 -m http.server --bind 127.0.0.1`, sonra `http://127.0.0.1:8000/site-tema-kaynak/onizleme.html`). Önizlemenin kayıtları yalnız o sekmededir; **Sıfırla** baştan açar. `panel.css` içinde ters tırnak ve `${` kullanılmaz (derle.py reddeder).
 
+**Eşitleme (2.8.0).** Temalar cihazlar arasında kendi sunucunuzdaki küçük bir kapıyla aynı kalır: `site-tema-kaynak/esitle_sunucu.py` (yalnız 127.0.0.1, Python standart kütüphanesi). Önünde giriş isteyen bir ters vekil durmalıdır; `site-tema-kaynak/esitle_kur.sh <alan>` Caddy + forward_auth ile kurar (root). Betikte kapı adresi ve gizli değer yoktur: kapının sayfası bir cihazda açılınca Site Tema sayfadaki `site-tema-esitle` meta etiketinden adresi öğrenir ve sorar. Sonra her değişiklik birkaç saniyede gider, öteki cihazın değişikliği sayfa açılınca gelir. Eşitlenen: tema, palet, nesne, panel teması, yazı tipi. Çakışmada son değişiklik kazanır; sunucu son 30 sürümü saklar. Test: `site-tema-kaynak/test/esitle_dene.py`.
+
 `claude-tema-kaynak/` eski Claude Tema'nın kaynağıdır, değiştirilmez.
 
 ## Kurulum
