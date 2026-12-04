@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.3.0
-// @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı
+// @version      0.4.0
+// @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
 // @match        https://claude.ai/code*
 // @run-at       document-idle
 // @noframes
@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const SURUM = '0.3.0';
+  const SURUM = '0.4.0';
 
   /* ================================================================
      P1 · EMOJİ TABLOSU
@@ -457,6 +457,17 @@
 .pa-anahtar-d { all: unset; cursor: pointer; font-size: 10.5px; line-height: 16px; padding: 0 7px; opacity: .6; }
 .pa-anahtar-d:hover, .pa-anahtar-d:focus-visible { opacity: 1; }
 .pa-anahtar-d[data-secili="1"] { opacity: 1; background: rgba(127,127,127,.25); }
+.pa-arti { opacity: .55; padding: 0 5px; border-radius: 4px; font-size: 14px; line-height: 16px; }
+.pa-arti:hover, .pa-arti:focus-visible { opacity: 1; background: var(--df-hover, rgba(127,127,127,.18)); }
+#pa-bildiri { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483647;
+  max-width: 90vw; padding: 10px 14px; border-radius: 8px; font: 13px/1.4 system-ui, sans-serif;
+  background: #2b2b2b; color: #f2f2f2; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.pa-o-gizli { display: none !important; }
+.pa-o-on { margin-right: 6px; }
+.pa-o-kapali { opacity: .5; }
+.pa-o-kat { all: unset; display: block; box-sizing: border-box; width: 100%; cursor: pointer;
+  padding: 6px 10px; font-size: 12px; opacity: .7; }
+.pa-o-kat:hover, .pa-o-kat:focus-visible { opacity: 1; background: rgba(127,127,127,.15); }
 `;
 
   function bicimKur() {
@@ -589,6 +600,23 @@
         if (e.key === 'Enter' || e.key === ' ') sarCevir(e);
       });
       satir.appendChild(sarD);
+      const proje = projeAdindan(ad);
+      if (proje) {
+        const arti = ogeYap('span', 'pa-arti', '+');
+        arti.setAttribute('role', 'button');
+        arti.tabIndex = 0;
+        arti.title = proje.proje + ' için yeni sohbet (' + ortamAdi(proje.proje) + ')';
+        const basla = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          yeniSohbet(proje);
+        };
+        arti.addEventListener('click', basla);
+        arti.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') basla(e);
+        });
+        satir.appendChild(arti);
+      }
     }
     const liste = ogeYap('div', 'pa-sohbetler');
     for (const s of satirlar) liste.appendChild(s);
@@ -609,6 +637,197 @@
       }
     });
     return kutu;
+  }
+
+
+  /* ================================================================
+     P17 · "+" YENİ SOHBET VE ORTAM SEÇİCİ (0.4.0, Takip 360F)
+     Ortam seçici DOM'u 04.12.2026 gerçek sayfada okundu
+     (04_BETIK_proje-agaci.md L): menüde arama girdisi
+     placeholder "Ortamlarda arayın", öğe div[role=menuitemradio],
+     ad öğenin ilk yalın span'ı, grup div[role=group].
+     Yeni sohbet bağlantısı ve ortam düğmesi okunmadı: ikisi de
+     sırayla denenen adaylarla bulunur (doğrulanmadı, Metin dener).
+     Ortam adı archive-<proje adı küçük harf, Türkçe harfsiz>.
+     ================================================================ */
+  const ORTAM = {
+    arama: 'input[placeholder="Ortamlarda arayın"], input[placeholder="Search environments"]',
+    oge: '[role="menuitemradio"]',
+    kapaliMetin: /çevrimdışı|offline|kapalı/i
+  };
+  const KAT_ANAHTAR = 'proje-agaci-ortam-kat';
+
+  function projeAdindan(ad) {
+    const p = PROJELER.find(([e, n]) => ad === e + ' ' + n);
+    return p ? { emoji: p[0], proje: p[1] } : null;
+  }
+
+  function ortamAdi(proje) {
+    const harf = { ı: 'i', ğ: 'g', ü: 'u', ş: 's', ö: 'o', ç: 'c', â: 'a', î: 'i', û: 'u' };
+    return 'archive-' + proje.toLocaleLowerCase('tr').replace(/[ığüşöçâîû]/g, (h) => harf[h]);
+  }
+
+  function bildir(metin) {
+    let k = document.getElementById('pa-bildiri');
+    if (!k) {
+      k = ogeYap('div', '');
+      k.id = 'pa-bildiri';
+      document.body.appendChild(k);
+    }
+    k.textContent = metin;
+    clearTimeout(bildir.z);
+    bildir.z = setTimeout(() => k.remove(), 6000);
+  }
+
+  const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function bulana(fn, sure) {
+    for (let t = 0; t < sure; t += 100) {
+      const x = fn();
+      if (x) return x;
+      await bekle(100);
+    }
+    return null;
+  }
+
+  function ogeAdi(oge) {
+    const s = [...oge.querySelectorAll('span')].find((x) => !x.children.length && !x.classList.contains('pa-o-on') && x.textContent.trim());
+    return s ? s.textContent.trim() : '';
+  }
+
+  function menuAcikMi() {
+    const g = document.querySelector(ORTAM.arama);
+    return g && g.offsetParent !== null ? g : null;
+  }
+
+  // Yeni sohbet: kenar çubuğundaki /code bağlantısı, yoksa "Yeni ..." metinli
+  // öğe, yoksa sayfa içi gezinme (doğrulanmadı).
+  function yeniSohbetAc() {
+    const kenar = document.querySelector(S.kenar) || document;
+    const bag = [...kenar.querySelectorAll('a[href]')].find((a) => /^\/code\/?$/.test(a.getAttribute('href')));
+    if (bag) return bag.click();
+    const dug = [...kenar.querySelectorAll('a, button')].find((x) => /^(yeni (oturum|sohbet)|new (session|chat))$/i.test(x.textContent.trim()));
+    if (dug) return dug.click();
+    try {
+      W.history.pushState(W.history.state, '', '/code');
+      W.dispatchEvent(new W.PopStateEvent('popstate', { state: W.history.state }));
+    } catch (e) {
+      location.assign('/code');
+    }
+  }
+
+  // Ortam düğmesi adayları: kenar çubuğu dışındaki menü açan düğmeler;
+  // metni bir ortam adı gibi olan ya da etiketi "ortam" geçen önce denenir.
+  async function ortamMenusuAc() {
+    if (menuAcikMi()) return true;
+    const kenar = document.querySelector(S.kenar);
+    const adaylar = [...document.querySelectorAll('button[aria-haspopup], [role="button"][aria-haspopup]')]
+      .filter((b) => !(kenar && kenar.contains(b)) && b.offsetParent !== null);
+    const puan = (b) => (/archive-|default|otomatik|ortam|environment/i.test(b.textContent + ' ' + (b.getAttribute('aria-label') || '')) ? 0 : 1);
+    adaylar.sort((a, b) => puan(a) - puan(b));
+    for (const b of adaylar.slice(0, 6)) {
+      b.click();
+      if (await bulana(menuAcikMi, 700)) return true;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await bekle(100);
+    }
+    return false;
+  }
+
+  async function yeniSohbet(p) {
+    const hedef = ortamAdi(p.proje);
+    const kapali = p.proje + ' sunucuda kapalı. Önce sunucu betiğinden (cihaz) aç.';
+    yeniSohbetAc();
+    await bekle(600);
+    if (!(await bulana(() => document.querySelector('[aria-haspopup]:not([data-testid="sidebar"] *)'), 5000)) || !(await ortamMenusuAc())) {
+      bildir('Ortam seçici bulunamadı; ortamı elle seç: ' + hedef);
+      return;
+    }
+    const oge = [...document.querySelectorAll(ORTAM.oge)].find((o) => ogeAdi(o) === hedef);
+    if (!oge || ORTAM.kapaliMetin.test(oge.textContent) || oge.getAttribute('aria-disabled') === 'true') {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      bildir(kapali);
+      return;
+    }
+    oge.click();
+  }
+
+  // Ortam seçici düzeni (taslak 3): bilinen proje ortamları üstte, emoji ve
+  // adla; kapalılar "kapalı (N)" katında; tanınmayan her şey "☁ Bulut ve
+  // diğer" katında. Gerçek ad değişmez, yalnız gizlenir; seçim aynı öğeye
+  // tıklar. Kat açıklığı GM'de hatırlanır.
+  function katOku() {
+    try {
+      return Object.assign({ bulut: false, kapali: false }, GM_getValue(KAT_ANAHTAR, {}));
+    } catch (e) {
+      return { bulut: false, kapali: false };
+    }
+  }
+
+  function katDugme(kutu, anahtar, etiket, gizliler) {
+    const kat = katOku();
+    let d = kutu.querySelector(':scope > .pa-o-kat[data-kat="' + anahtar + '"]');
+    if (!d) {
+      d = ogeYap('button', 'pa-o-kat');
+      d.type = 'button';
+      d.dataset.kat = anahtar;
+      d.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const k = katOku();
+        k[anahtar] = !k[anahtar];
+        try { GM_setValue(KAT_ANAHTAR, k); } catch (x) { /* yok */ }
+        ortamDuzenle(true);
+      });
+      kutu.appendChild(d);
+    }
+    d.textContent = etiket + ' (' + gizliler.length + ') ' + (kat[anahtar] ? '▾' : '▸');
+    for (const g of gizliler) g.classList.toggle('pa-o-gizli', !kat[anahtar]);
+    d.classList.toggle('pa-o-gizli', !gizliler.length);
+  }
+
+  function ortamDuzenle(zorla) {
+    const girdi = menuAcikMi();
+    if (!girdi) return;
+    const ogeler = [...document.querySelectorAll(ORTAM.oge)];
+    if (!ogeler.length) return;
+    const bilinen = new Map(PROJELER.map(([e, n]) => [ortamAdi(n), e + ' ' + n]));
+    const tanidik = [];
+    const kapalilar = [];
+    for (const o of ogeler) {
+      const ad = ogeAdi(o);
+      const gorunen = bilinen.get(ad);
+      if (!gorunen) continue;
+      tanidik.push(o);
+      if (!o.querySelector('.pa-o-on')) {
+        const ilk = [...o.querySelectorAll('span')].find((x) => !x.children.length && x.textContent.trim() === ad);
+        if (ilk) ilk.before(ogeYap('span', 'pa-o-on', gorunen.split(' ')[0]));
+        o.title = ad;
+      }
+      const kap = ORTAM.kapaliMetin.test(o.textContent) || o.getAttribute('aria-disabled') === 'true';
+      o.classList.toggle('pa-o-kapali', kap);
+      if (kap) kapalilar.push(o);
+    }
+    if (!tanidik.length) return;
+    const grup = tanidik[0].closest('[role="group"]') || tanidik[0].parentElement;
+    const kok = grup.parentElement;
+    if (!kok || (kok.dataset.paDuzen === '1' && !zorla)) return;
+    kok.dataset.paDuzen = '1';
+    // Bulut ve diğer: projeli grup dışındaki kardeşler ve gruptaki tanınmayan öğeler
+    const digerleri = [...kok.children].filter((x) => x !== grup && !x.classList.contains('pa-o-kat') && !x.contains(girdi));
+    for (const o of grup.querySelectorAll(ORTAM.oge)) if (!tanidik.includes(o)) digerleri.push(o);
+    katDugme(grup, 'kapali', 'kapalı', kapalilar);
+    katDugme(kok, 'bulut', '☁ Bulut ve diğer', digerleri);
+  }
+
+  function ortamIzle() {
+    let z = null;
+    new MutationObserver(() => {
+      if (z) return;
+      z = setTimeout(() => {
+        z = null;
+        ortamDuzenle(false);
+      }, 80);
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   /* ----------------------------------------------------------------
@@ -1050,5 +1269,6 @@
 
   kur(true);
   izle();
+  ortamIzle();
   console.log('[Proje Ağacı] ' + SURUM + ' yüklendi');
 })();
