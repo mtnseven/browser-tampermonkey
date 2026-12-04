@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.7.0
+// @version      0.8.0
 // @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
 // @match        https://claude.ai/code*
 // @run-at       document-idle
@@ -465,8 +465,12 @@
 .pa-o-gizli { display: none !important; }
 .pa-o-on { margin-right: 6px; }
 .pa-o-kapali { opacity: .5; }
-.pa-o-kucuk, .pa-o-kucuk * { font-size: 12px !important; line-height: 1.3 !important; }
-.pa-o-kucuk, .pa-o-kucuk [role="menuitemradio"] { padding-top: 2px !important; padding-bottom: 2px !important; min-height: 0 !important; opacity: .75; }
+.pa-o-kucuk, .pa-o-kucuk * { font-size: 13px !important; }
+.pa-o-kucuk [role="menuitemradio"], [role="menuitemradio"].pa-o-kucuk { padding-top: 4px !important; padding-bottom: 4px !important; min-height: 0 !important; }
+.pa-o-ara { padding-top: 4px !important; padding-bottom: 4px !important; border-top: 1px solid rgba(127,127,127,.25); }
+.pa-o-ara input { padding-top: 6px !important; padding-bottom: 6px !important; font-size: 14px !important; }
+.pa-o-grup-bas { padding-top: 4px !important; padding-bottom: 2px !important; font-size: 12px !important; }
+.pa-o-kat { border-top: 1px solid rgba(127,127,127,.2); }
 .pa-o-sik { padding-top: 5px !important; padding-bottom: 5px !important; min-height: 0 !important; }
 .pa-o-sik > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 .pa-o-sanal { display: flex; align-items: center; gap: 2px; padding: 6px 10px; cursor: pointer; border-radius: 6px; font-size: 13px; }
@@ -920,6 +924,16 @@
     // "onları en alta at gitsin ... Minicik şeylere çevir ... Üstlerde benim istediğim şeyler olsun").
     // Düğümler yerinden taşınmaz (React'in düğümü), yalnız CSS order ile sıralanır.
     if (getComputedStyle(kok).display !== 'flex') { kok.style.display = 'flex'; kok.style.flexDirection = 'column'; }
+    // 0.8.0: kısa çekmecede öğeler birbirine binmesin (küçülme yok, kök kendi kayar); ayraçlar
+    // gizli; arama kutusu en alta, sık (Metin 05.12.2026: "iç içe geçiyor ... Ortamlara ara
+    // kısmını da aşağı atsana ... Neden bu kadar çerçevelerde boşluk var?")
+    kok.style.overflowY = 'auto';
+    for (const c of kok.children) c.style.flexShrink = '0';
+    for (const a of kok.querySelectorAll('[role="separator"]')) a.classList.add('pa-o-gizli');
+    const araKutu = [...kok.children].find((c) => c.contains(girdi));
+    if (araKutu) { araKutu.style.order = '7'; araKutu.classList.add('pa-o-ara'); }
+    const grupBas = grup.firstElementChild;
+    if (grupBas && !grupBas.matches(ORTAM.oge) && !grupBas.classList.contains('pa-o-kat')) grupBas.classList.add('pa-o-grup-bas');
     const bulutD = kok.querySelector(':scope > .pa-o-kat[data-kat="bulut"]');
     if (bulutD) bulutD.style.order = '5';
     for (const x of digerleri) {
