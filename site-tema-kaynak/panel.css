@@ -78,6 +78,16 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
 .sifirla { flex: none; width: 22px; padding: 0 !important; visibility: hidden; color: var(--p-yazi3); background: none !important; border-color: transparent !important; }
 .sifirla.var { visibility: visible; }
 .farkli { color: var(--p-uyari); border: 1px solid var(--p-uyari); border-radius: 3px; padding: 0 4px; font-size: .82em; font-weight: 400; letter-spacing: 0; }
+.bolum-sekme { display: flex; gap: 3px; position: sticky; top: 0; z-index: 3; margin: 0 -10px 6px; padding: 4px 10px;
+  background: var(--p-zemin); border-bottom: 1px solid var(--p-cizgi2); }
+.bolum-sekme button { flex: 1; padding: 4px 6px; font-weight: 700; letter-spacing: .04em; }
+.bolum-sekme button.s { background: var(--p-vurgu); color: var(--p-vurgu-yazi); border-color: var(--p-vurgu); }
+.grup.bolum-kapali { display: none; }
+.menu-sekme { display: flex; gap: 3px; position: sticky; top: -4px; z-index: 2; margin: -4px -4px 6px; padding: 4px;
+  background: var(--p-cubuk); border-bottom: 1px solid var(--p-cizgi2); }
+.menu-sekme button { flex: 1; padding: 4px 2px; white-space: nowrap; }
+.menu-sekme button.s { background: var(--p-vurgu); color: var(--p-vurgu-yazi); border-color: var(--p-vurgu); }
+.acilir .sekme-kapali { display: none; }
 .dugmeler { display: flex; flex-wrap: wrap; gap: 3px; }
 .dugmeler button.s, .anahtar.s { background: var(--p-vurgu); color: var(--p-vurgu-yazi); border-color: var(--p-vurgu); }
 .hedef { display: flex; margin-bottom: 7px; }

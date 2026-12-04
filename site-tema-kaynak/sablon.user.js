@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.8.0
+// @version      2.9.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -135,9 +135,9 @@
     gozTemasi: true,
     bolgeler: [
       { id: 'sayfa', ad: 'Sayfa geneli', kok: null },
-      { id: 'solmenu', ad: 'Sol menü', kok: 'aside.dframe-sidebar, nav' },
-      { id: 'ust', ad: 'Üst çubuk', kok: '[data-testid="chat-header"], header' },
-      { id: 'sohbet', ad: 'Sohbet', kok: 'main, [data-testid="assistant-message"], [data-testid="user-message"], .font-claude-response, .font-user-message' },
+      { id: 'solmenu', ad: 'A · Sol menü', kok: 'aside.dframe-sidebar, nav' },
+      { id: 'ust', ad: 'C · Üst çubuk', kok: '[data-testid="chat-header"], header' },
+      { id: 'sohbet', ad: 'B · Sohbet', kok: 'main, [data-testid="assistant-message"], [data-testid="user-message"], .font-claude-response, .font-user-message' },
       { id: 'yazma', ad: 'Yazma kutusu', kok: 'fieldset, .ProseMirror, [contenteditable="true"]' },
       { id: 'dosya', ad: 'Dosya paneli', kok: null },
       { id: 'acilir', ad: 'Açılır pencereler', kok: '[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]' },
@@ -151,8 +151,15 @@
       { id: 'rozet', bolge: 'sayfa', ad: 'Vurgu rozetleri', secici: '[data-cds="Badge"]' },
       { id: 'solmenu', bolge: 'solmenu', ad: 'Sol menü', secici: 'aside.dframe-sidebar, nav.h-screen' },
       { id: 'sohbetler', bolge: 'solmenu', ad: 'Sohbet listesi satırları', secici: '.dframe-sidebar .hit-row, ul.flex.flex-col.gap-px li a' },
+      // 04.12.2026 gerçek sayfa (eklenti): sol menünün kaydırılan gövdesi düz div, claude.ai onu
+      // --df-web-sidebar-bg ile boyuyor; anlamsal etiket kuralı değmediği için panelden değişmiyordu
+      { id: 'solmenu-govde', bolge: 'solmenu', ad: 'Sol menü gövdesi (liste zemini)', secici: '.dframe-nav-scroll, .df-nav-scroll-box' },
+      // Panel başına düğme: tek "Düğmeler (tümü)" kuralı filtre çiplerini, sohbet adını ve kart
+      // düğmelerini birbirine bağlıyordu (Metin 04.12.2026: "Bunlar abi birbirinden bağımsız olsun")
+      { id: 'solmenu-dugme', bolge: 'solmenu', ad: 'Sol menü düğmeleri', secici: 'aside.dframe-sidebar button, nav.h-screen button' },
       { id: 'ust', bolge: 'ust', ad: 'Üst çubuk', secici: '[data-testid="chat-header"], header' },
       { id: 'baslik', bolge: 'ust', ad: 'Sohbet başlığı', secici: '[data-testid="chat-header"] h2, h2[aria-label], .font-copernicus' },
+      { id: 'ust-dugme', bolge: 'ust', ad: 'Üst çubuk düğmeleri', secici: ':is([data-testid="chat-header"], header) button' },
       { id: 'mesaj', bolge: 'sohbet', ad: 'Senin mesajın', secici: '[data-testid="user-message"], .font-user-message' },
       { id: 'balon', bolge: 'sohbet', ad: 'Mesaj balonu', secici: '.cds-user-message-body, .group.relative.inline-flex.gap-2.bg-bg-300' },
       { id: 'yanit', bolge: 'sohbet', ad: 'Claude yanıtı', secici: '[data-testid="assistant-message"] .prose, .font-claude-response, .font-claude-response-body, .font-claude-message' },
@@ -160,10 +167,12 @@
       { id: 'kodblok', bolge: 'sohbet', ad: 'Kod bloğu', secici: '.epitaxy-codeblock, div:has(> pre.code-block__code), pre, .code-block__code' },
       // 09.11.2026 gerçek sayfa: eski sınıf seçicisi 0 öğe; ek kartı MessageAttachmentsFile / MessageAttachmentsImage (2.5.0)
       { id: 'dosya', bolge: 'sohbet', ad: 'Dosya ekleri', secici: '[data-testid="file-thumbnail"], [data-cds="MessageAttachmentsFile"], [data-cds="MessageAttachmentsImage"]' },
+      { id: 'sohbet-dugme', bolge: 'sohbet', ad: 'Sohbet düğmeleri', secici: 'main button' },
       { id: 'yazma', bolge: 'yazma', ad: 'Yazma alanı', secici: '.ProseMirror' },
       { id: 'model', bolge: 'yazma', ad: 'Model seçici', secici: 'button[data-testid="model-selector-dropdown"], button[data-testid*="model-selector"]' },
       { id: 'pencere', bolge: 'acilir', ad: 'Açılır pencere', secici: '[role="dialog"]' },
       { id: 'menu', bolge: 'acilir', ad: 'Açılır menü', secici: '[role="menu"]' },
+      { id: 'acilir-dugme', bolge: 'acilir', ad: 'Açılır pencere düğmeleri', secici: ':is([role="dialog"], [role="menu"], [role="listbox"]) button' },
     ],
   }];
   // El yapımı haritası olmayan site: otomatik harita (renk ölçümü) + genel harita (anlamsal etiket) (0026 3b)
@@ -214,6 +223,8 @@
      bölümün kendi renk seçicisi ve yalnız kendi ayarları var (2.6.0)
      ================================================================ */
   const BOLUMLER = [['yazi', 'YAZI'], ['zemin', 'ZEMİN'], ['cerceve', 'ÇERÇEVE']];
+  // Sekme etiketi: büyük harf başlıktan okunur sekme adı ("YAZI" → "Yazı"); toLowerCase İ'yi bozar
+  const bolumAdi = b => b.charAt(0) + b.slice(1).replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
   const OZ = {
     yazi: { grup: 'yazi', ad: 'Yazı', tur: 'renk', css: 'color', hesap: 'color' },
     zemin: { grup: 'zemin', ad: 'Zemin', tur: 'renk', css: 'background-color', hesap: 'backgroundColor' },
@@ -272,6 +283,7 @@
     panelOzel: oku('panelOzel', {}),
     panelYazi: oku('panelYazi', 11),
     sagTik: oku('sagTik', true),
+    menuSekme: oku('menuSekme', 'tema'),
     isaret: oku('isaret', true),
     dugmeKonum: oku('dugmeKonum', null),
     sonRenkler: oku('sonRenkler', []),
@@ -342,6 +354,7 @@
   const durum = {
     secim: oku(SK('secim'), []),
     bolge: oku(SK('bolge'), 'sayfa'),
+    bolum: oku(SK('bolum'), 'yazi'),
     coklu: false,
     acilir: null,
     bilgiAcik: false,
@@ -352,7 +365,7 @@
   const kulKaydet = () => sonraYaz('kul', () => yaz(SK('kullanici'), depo.kul));
   const palKaydet = () => sonraYaz('pal', () => yaz('paletler', depo.pal));
   const panelKaydet = () => sonraYaz('panel', () => { yaz('panelTema', depo.panelTema); yaz('panelOzel', depo.panelOzel); yaz('panelTemalar', depo.panelTemalar); yaz('panelSilinen', depo.panelSilinen); });
-  const secimKaydet = () => { yaz(SK('secim'), durum.secim); yaz(SK('bolge'), durum.bolge); };
+  const secimKaydet = () => { yaz(SK('secim'), durum.secim); yaz(SK('bolge'), durum.bolge); yaz(SK('bolum'), durum.bolum); };
   // Başka sekmede (sohbet, /code) yapılan değişiklik bu sekmeye yenilemeden gelir (2.2.2)
   if (typeof GM_addValueChangeListener === 'function') {
     const uzaktan = f => (k, eski, yeni, uzak) => { if (uzak && yeni !== undefined) f(yeni); };
@@ -1167,9 +1180,30 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     const renkler = sec.filter(n => n.tur !== 'oge' && n.tur !== 'font' && destekOz(n, 'zemin'));
     const aileler = sec.filter(n => n.tur === 'font' && destekOz(n, 'aile'));
     if (ogeler.length) {
+      // 2.9.0: üç bölüm alt alta değil, üstte sekme; yalnız açık bölüm çizilir (Metin 04.12.2026:
+      // "yazı zemin ve çerçeve yazan yerler sekmeli hale gelsin ... Aşağı doğru kaydırıyorum falan")
+      if (!BOLUMLER.some(x => x[0] === durum.bolum)) durum.bolum = BOLUMLER[0][0];
+      const sekme = el('div', 'bolum-sekme');
+      sekme.setAttribute('role', 'tablist');
+      for (const [b, baslik] of BOLUMLER) {
+        const acik = durum.bolum === b;
+        const d = dug(bolumAdi(baslik), baslik + ' ayarları', () => {
+          if (durum.bolum === b) return;
+          durum.bolum = b; secimKaydet(); ayarCiz();
+        }, acik ? 's' : '');
+        d.setAttribute('role', 'tab');
+        d.setAttribute('aria-selected', String(acik));
+        d.dataset.odak = 'bolum:' + b;
+        sekme.append(d);
+      }
+      ayarEl.append(sekme);
+      // Üç bölüm de çizilir, yalnız açık olan görünür: seçim, odak ve testler bölüm değişince bozulmaz
       for (const [b, baslik] of BOLUMLER) {
         const ozler = Object.keys(OZ).filter(k => OZ[k].grup === b && OZ[k].tur !== 'renk');
         renkBolumu(baslik, b, ogeler, ozler);
+        const g = ayarEl.lastElementChild;
+        g.dataset.bolum = b;
+        if (durum.bolum !== b) g.classList.add('bolum-kapali');
       }
     }
     if (renkler.length) renkBolumu(ogeler.length ? 'TEMA RENGİ' : 'RENK', 'zemin', renkler, []);
@@ -1457,10 +1491,26 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     const k = acilirEl.querySelector('.konum');
     if (k) k.scrollIntoView({ block: 'nearest' });
   }
+  // ☰ menüsü dört sekme (2.9.0, Metin 04.12.2026: "karmakarışık bir ayar menüsü ... derli toplu haline getir")
+  const MENU_SEKMELERI = [['tema', '🎨 Tema'], ['panel', '🧩 Panel'], ['esitleme', '☁ Eşitleme'], ['dosya', '🗂 Dosya']];
   function menuCiz() {
     const o = [];
-    const bas = m => o.push(el('div', 'bas', m));
-    const oge = (m, is, sinif, baslik) => { const b = dug(m, baslik || '', () => { is(); }, 'oge' + (sinif ? ' ' + sinif : '')); o.push(b); return b; };
+    if (!MENU_SEKMELERI.some(x => x[0] === depo.menuSekme)) depo.menuSekme = 'tema';
+    let sekmeSimdi = 'tema';
+    const acikMi = () => sekmeSimdi === depo.menuSekme;
+    // Bütün sekmelerin ögeleri çizilir, yalnız açık sekmeninki görünür (kapalı sekme .sekme-kapali)
+    const kapa = e => { if (!acikMi()) e.classList.add('sekme-kapali'); return e; };
+    const bas = (m, sk) => { if (sk) sekmeSimdi = sk; o.push(kapa(el('div', 'bas', m))); };
+    const oge = (m, is, sinif, baslik) => { const b = dug(m, baslik || '', () => { is(); }, 'oge' + (sinif ? ' ' + sinif : '')); o.push(kapa(b)); return b; };
+    const cubuk = el('div', 'menu-sekme');
+    cubuk.setAttribute('role', 'tablist');
+    for (const [sk, ad] of MENU_SEKMELERI) {
+      const d = dug(ad, '', () => { depo.menuSekme = sk; yaz('menuSekme', sk); menuCiz(); acilirEl.scrollTop = 0; }, sk === depo.menuSekme ? 's' : '');
+      d.setAttribute('role', 'tab');
+      d.setAttribute('aria-selected', String(sk === depo.menuSekme));
+      d.dataset.sekme = sk;
+      cubuk.append(d);
+    }
     bas('SAYFA TEMASI · ' + depo.tema + (depo.siteTema ? ' · yalnız bu site' : ' · bütün siteler'));
     oge('Yeni tema (bu temanın kopyası)…', temaKopyala);
     if (!depo.siteTema) oge(`Yalnız ${SITE} için başka tema seç`, () => { depo.siteTema = depo.tema; yaz(SK('siteTema'), depo.tema); menuCiz(); hepsiniCiz(); bildir(`Bundan sonra açılır listedeki seçim yalnız ${SITE} için`); });
@@ -1481,7 +1531,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       bildir(`${SITE}: tema ${depo.kapali ? 'kapalı' : 'açık'} (yeni site varsayılanı)`);
     });
     if (harita) oge('Otomatik haritayı yeniden ölç (sayfanın kendi teması değiştiyse)', () => { harita.yenile(); setTimeout(menuCiz, 900); bildir('Harita yeniden ölçülüyor'); });
-    bas('PANEL TEMASI · ' + depo.panelTema);
+    bas('PANEL TEMASI · ' + depo.panelTema, 'tema');
     for (const ad of panelTemaAdlari()) {
       const b = oge(ad + ((depo.panelOzel[ad] && Object.keys(depo.panelOzel[ad]).length) ? ' •' : ''), () => panelTemaSec(ad), ad === depo.panelTema ? 'secili' : '');
       const sw = el('span', 'ornek'); sw.style.background = Object.assign(panelTemaDegerleri(ad), depo.panelOzel[ad] || {})['--p-zemin']; b.prepend(sw);
@@ -1491,7 +1541,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     if (PANEL_TEMALARI[depo.panelTema] && depo.panelOzel[depo.panelTema] && Object.keys(depo.panelOzel[depo.panelTema]).length) oge('Panel temasını fabrika ayarına döndür', panelTemaSifirla);
     if (panelTemaAdlari().length > 1) oge('Panel temasını listeden kaldır', panelTemaSil);
     if (depo.panelSilinen.length) oge('Kaldırılan hazır panel temalarını geri getir', () => { depo.panelSilinen = []; panelKaydet(); anlik('Hazır panel temaları geri geldi'); menuCiz(); });
-    bas('TARAMA (0021)');
+    bas('TARAMA (0021)', 'dosya');
     const tr = taramaOku();
     oge(`Sayfayı tara (şimdi: ${Object.keys(tr.ogeler).length} öğe, ${tr.sayfalar.length} sayfa)`, () => { tara(); menuCiz(); });
     if (tr.sayfalar.length) {
@@ -1499,7 +1549,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       oge('Taramayı panoya kopyala', () => { panoya(JSON.stringify(taramaPaketi(), null, 1)); bildir('Tarama panoya kopyalandı'); });
       oge('Taramayı temizle', () => { yaz(SK('tarama'), null); menuCiz(); bildir('Tarama temizlendi'); });
     }
-    bas('EŞİTLEME (cihazlar arası)');
+    bas('EŞİTLEME (cihazlar arası)', 'esitleme');
     if (!es.adres) oge('Kapalı · açmak için eşitleme kapısının sayfasını bu cihazda bir kez aç', () => bildir('Kapı adresi betikte yazmaz; kapının sayfası açılınca bu cihaz öğrenir'), '', 'Kapı sayfası açılınca Site Tema sorar ve eşitlemeyi açar');
     else {
       oge(`Durum: ${esDurumMetni()} · şimdi eşitle`, () => { esitleCek(true); setTimeout(menuCiz, 1500); }, '', 'Temalar her değişiklikten birkaç saniye sonra gider; öteki cihazın değişikliği sayfa açılınca ve 5 dakikada bir gelir');
@@ -1507,25 +1557,25 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       if (oku('esitle:onceki', null)) oge('Son eşitlemeden önceki hâline dön', esGeriAl, '', 'Başka cihazdan gelen kayıt bu cihazdakinin üstüne yazıldıysa eskisi geri gelir ve öteki cihazlara da gider');
       oge('Bu cihazda eşitlemeyi kapat', () => { if (!confirm('Bu cihazda eşitleme kapansın mı? Temalar bu cihazda kalır.')) return; es.adres = ''; yaz('esitle:adres', ''); menuCiz(); bildir('Eşitleme bu cihazda kapandı'); });
     }
-    bas('AYAR DOSYASI');
+    bas('AYAR DOSYASI', 'dosya');
     oge('Tümünü dosyaya kaydet (bütün siteler, temalar, panel)', dosyayaKaydet);
     oge('Dosyadan yükle (yedek, eski site ayarı ya da Claude Tema dosyası)', () => dosyaGirdi.click());
     oge('Tümünü panoya kopyala', () => { panoya(JSON.stringify(yedekAl(), null, 1)); bildir('Bütün ayarlar panoya kopyalandı'); });
-    bas('PANEL');
+    bas('PANEL', 'panel');
     const boy = el('div', 'sira');
     boy.append(el('span', '', 'Yazı boyu'));
     for (const p of [9, 10, 11, 12, 13, 14, 15]) boy.append(dug(p + '', '', () => { depo.panelYazi = p; yaz('panelYazi', p); panelRenkUygula(); menuCiz(); }, p === depo.panelYazi ? 'anahtar s' : 'anahtar'));
-    o.push(boy);
+    o.push(kapa(boy));
     oge(`Ctrl+sağ tık ile seçme: ${depo.sagTik ? 'açık' : 'kapalı'}`, () => { depo.sagTik = !depo.sagTik; yaz('sagTik', depo.sagTik); menuCiz(); });
     oge(`Seçili nesneyi sayfada işaretle: ${depo.isaret ? 'açık' : 'kapalı'}`, () => { depo.isaret = !depo.isaret; yaz('isaret', depo.isaret); isaretCiz(); menuCiz(); });
     if (PROFIL.ad === 'claude.ai') oge(`Model penceresi (tek pencere, Uygula ile): ${depo.modelPencere ? 'açık' : 'kapalı'}`, () => { modelPencereAyarla(!depo.modelPencere); menuCiz(); });
     // "Bilgi Kartı": sürekli gerekmeyen bilgiler varsayılan kapalı çekmecede (2.6.0)
-    o.push(dug(`${durum.bilgiAcik ? '▾' : '▸'} Bilgi Kartı`, 'Sürüm, otomatik harita, tarama, tanı ve kısayollar', () => {
+    o.push(kapa(dug(`${durum.bilgiAcik ? '▾' : '▸'} Bilgi Kartı`, 'Sürüm, otomatik harita, tarama, tanı ve kısayollar', () => {
       durum.bilgiAcik = !durum.bilgiAcik; menuCiz();
       if (durum.bilgiAcik) acilirEl.scrollTop = acilirEl.scrollHeight;
-    }, 'oge bk-bas'));
+    }, 'oge bk-bas')));
     if (durum.bilgiAcik) {
-      const kart = el('div', 'bilgi-kart');
+      const kart = kapa(el('div', 'bilgi-kart'));
       const sat = (e, m) => { const x = el('div', 'bk-sat'); x.append(el('span', 'bk-e', e), el('span', 'bk-d', m)); kart.append(x); };
       sat('Sürüm', `${SURUM} · site ${SITE} · profil ${PROFIL.ad}`);
       sat('Tema', `${depo.tema} · bu sitede ${depo.kapali ? 'kapalı' : 'açık'}${islenmemis(depo.tema) ? ` · ${islenmemis(depo.tema)} değişiklik yalnız bu cihazda` : ''}`);
@@ -1546,7 +1596,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
         'Telefonda: uzun basma = seç · Çoklu düğmesi = birden çok seçim']) sat('Kısayol', k);
       o.push(kart);
     }
-    acilirEl.replaceChildren(...o);
+    acilirEl.replaceChildren(cubuk, ...o);
   }
 
   let fontSuzgecMetni = '';

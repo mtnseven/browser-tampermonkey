@@ -32,7 +32,8 @@ def nesne_tikla(s, ad, ctrl=False):
     s.wait_for_timeout(60)
 
 def bolge_tikla(s, ad):
-    s.evaluate(f"[...{K}.querySelectorAll('.lb .o')].find(x => x.firstChild.textContent === {json.dumps(ad)}).click()")
+    # 2.9.0: bölge adları panel harfiyle başlar ("B · Sohbet"); ad sonuyla eşleşir
+    s.evaluate(f"[...{K}.querySelectorAll('.lb .o')].find(x => x.firstChild.textContent.endsWith({json.dumps(ad)})).click()")
     s.wait_for_timeout(60)
 
 def secim(s):
@@ -57,6 +58,10 @@ with sync_playwright() as p:
         s.keyboard.press('Control+Shift+Y'); s.wait_for_timeout(150)
         kontrol(t + 'panel acildi', s.evaluate("document.documentElement.classList.contains('st-acik')"))
         kontrol(t + 'panel stili var', s.evaluate(f"getComputedStyle({K}.querySelector('.panel')).display") == 'flex')
+        # 2.9.0: panel başına düğme nesnesi ve sol menü gövdesi (W2QD)
+        bolge_tikla(s, 'Sol menü')
+        kontrol(t + 'sol menu dugme nesnesi', s.evaluate(f"[...{K}.querySelectorAll('.lb .o')].some(x=>x.textContent.includes('Sol menü düğmeleri'))"))
+        kontrol(t + 'sol menu govde nesnesi', s.evaluate(f"[...{K}.querySelectorAll('.lb .o')].some(x=>x.textContent.includes('Sol menü gövdesi'))"))
         # nesne seç, zemin canlı değişsin
         bolge_tikla(s, 'Sohbet'); nesne_tikla(s, 'Mesaj balonu')
         kontrol(t + 'liste ile secim', secim(s) == ['balon'])
@@ -145,6 +150,11 @@ with sync_playwright() as p:
         kontrol(t + 'farkli kaydet eski temaya dokunmadi', css(s, 'body', 'backgroundColor') == 'rgb(16, 20, 24)' and not taslak_acik())
         # tarama ve dosyalar
         s.evaluate(f"[...{K}.querySelectorAll('.cubuk button')].find(b=>b.textContent==='☰').click()"); s.wait_for_timeout(80)
+        # 2.9.0: ☰ dört sekme; Sayfayı tara Dosya sekmesinde
+        kontrol(t + 'menu dort sekme', s.evaluate(f"{K}.querySelectorAll('.menu-sekme button').length") == 4)
+        s.evaluate(f"{K}.querySelector('.menu-sekme [data-sekme=dosya]').click()"); s.wait_for_timeout(80)
+        kontrol(t + 'dosya sekmesi acildi', s.evaluate(f"(()=>{{const b=[...{K}.querySelectorAll('.acilir .oge')].find(x=>x.textContent.startsWith('Sayfayı tara'));return !!b && !b.classList.contains('sekme-kapali')}})()"))
+        kontrol(t + 'tema ogesi gizlendi', s.evaluate(f"(()=>{{const b=[...{K}.querySelectorAll('.acilir .oge')].find(x=>x.textContent.startsWith('Yeni tema'));return !!b && b.classList.contains('sekme-kapali')}})()"))
         s.evaluate(f"[...{K}.querySelectorAll('.acilir .oge')].find(b=>b.textContent.startsWith('Sayfayı tara')).click()"); s.wait_for_timeout(200)
         tr = s.evaluate("Object.keys((__depo['claude.ai:tarama'] || {ogeler:{}}).ogeler).length")
         kontrol(t + 'tarama ogeleri', tr >= 10)
@@ -324,6 +334,9 @@ with sync_playwright() as p:
     bolge_tikla(yd, 'Sohbet'); nesne_tikla(yd, 'Mesaj balonu')
     odak = lambda: yd.evaluate(f"({K}.activeElement || {{dataset:{{}}}}).dataset.odak || ''")
     kontrol('renk kaydiricilari var', yd.evaluate(f"!!{K}.querySelector('.sv-satir input.parlak') && !!{K}.querySelector('[data-renk=zemin] .dy-satir input')"))
+    # 2.9.0: bölümler sekmeli; klavye denemesi için Zemin sekmesi açılır (gizli öğe odak almaz)
+    yd.evaluate(f"{K}.querySelector('[data-odak=\\'bolum:zemin\\']').click()"); yd.wait_for_timeout(100)
+    kontrol('zemin sekmesi acildi', yd.evaluate(f"!{K}.querySelector('.grup[data-bolum=zemin]').classList.contains('bolum-kapali')"))
     yd.evaluate(f"const p={K}.querySelector('[data-renk=zemin] .parlak'); p.value=30; p.dispatchEvent(new Event('input')); p.dispatchEvent(new Event('change'))"); yd.wait_for_timeout(150)
     hex1 = yd.evaluate(f"{K}.querySelector('[data-renk=zemin] .hex').value")
     kontrol('parlaklik kaydiricisi rengi degistirdi', css(yd, '.cds-user-message-body', 'backgroundColor') != 'rgb(11, 13, 15)' and yd.evaluate(f"+{K}.querySelector('[data-renk=zemin] .parlak').value") == 30)
@@ -334,7 +347,8 @@ with sync_playwright() as p:
     kontrol('renk kutusunda ok tusu parlaklik', 2 <= yd.evaluate(f"+{K}.querySelector('[data-renk=zemin] .parlak').value") - p0 <= 4 and odak() == 'zemin:sv')
     yd.keyboard.press('Shift+ArrowRight'); yd.wait_for_timeout(150)
     kontrol('shift+ok doygunluk 10', yd.evaluate(f"+{K}.querySelector('[data-renk=zemin] .dy-satir input').value") >= 10 and odak() == 'zemin:sv')
-    # sayı: Shift+ok 10 adım, odak kalır
+    # sayı: Shift+ok 10 adım, odak kalır (Yazı sekmesine dönülür)
+    yd.evaluate(f"{K}.querySelector('[data-odak=\\'bolum:yazi\\']').click()"); yd.wait_for_timeout(100)
     yd.evaluate(f"[...{K}.querySelectorAll('.satir')].find(x=>x.querySelector('.e').textContent.startsWith('Boyut')).querySelector('input[type=number]').focus()")
     b0 = float(css(yd, '.cds-user-message-body', 'fontSize')[:-2])
     yd.keyboard.press('Shift+ArrowUp'); yd.wait_for_timeout(150)
