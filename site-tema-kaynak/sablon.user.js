@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.10.0
+// @version      2.10.1
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -1045,8 +1045,8 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
     const olcekEl = el('div', 'olcek'), olcekG = el('input'), olcekD = el('span', 'd', depo.panelOlcek + '%');
     olcekG.type = 'range'; olcekG.min = '70'; olcekG.max = '130'; olcekG.step = '5'; olcekG.value = String(depo.panelOlcek);
     olcekG.title = 'Panel boyutu (yalnız bu panel)';
-    tus(olcekG, 'input', () => { depo.panelOlcek = +olcekG.value; olcekD.textContent = olcekG.value + '%'; panelEl.style.zoom = String(depo.panelOlcek / 100); });
-    tus(olcekG, 'change', () => yaz('panelOlcek', depo.panelOlcek));
+    olcekG.addEventListener('input', () => { depo.panelOlcek = +olcekG.value; olcekD.textContent = olcekG.value + '%'; panelEl.style.zoom = String(depo.panelOlcek / 100); });
+    olcekG.addEventListener('change', () => yaz('panelOlcek', depo.panelOlcek));
     olcekEl.append(el('span', '', 'Boyut'), olcekG, olcekD);
     panelEl.append(tutamak, cubuk, taslakEl, acilirEl, ayarEl, listeler, secimEl, olcekEl, dosyaGirdi);
     panelEl.style.zoom = String(depo.panelOlcek / 100);
