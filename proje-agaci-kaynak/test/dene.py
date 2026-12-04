@@ -13,11 +13,11 @@ HTML = f'''<!doctype html><html><head><meta charset="utf-8"></head><body>
 HTML = HTML.replace('<main>x</main>', '<main><button id="ortam-d" aria-haspopup="menu">archive-merkez</button><div id="menu"></div></main>' + r'''<script>
 const OG = (ad, sec, ek) => `<div role="menuitemradio" aria-checked="${sec}" data-ad="${ad}"><div><span>${ad}</span><span class="sr">yıldızla</span>${ek||''}</div><div class="alt">${ad==='archive-merkez'?'LAPTOP-X':'v2202505270000000000'} · Claude Code 2.1.336</div></div>`;
 document.getElementById('ortam-d').onclick = () => {
-  document.getElementById('menu').innerHTML = `<div class="kok" style="display:flex;flex-direction:column;overflow:hidden;height:220px"><div class="ara"><input placeholder="Ortamlarda arayın"></div>
+  document.getElementById('menu').innerHTML = `<div class="dis" style="display:flex;flex-direction:column"><div class="ara"><input placeholder="Ortamlarda arayın"></div><div class="kok" style="display:flex;flex-direction:column;overflow:hidden;height:220px">
   <div class="yerel">Yerel</div><div role="separator"></div>
   <div role="group"><div>Bulut</div>${OG('Otomatik','false')}${OG('Default','false')}</div><div role="separator"></div>
   <div role="group"><div>Remote Control</div>${OG('archive-tampermonkey','true')}${OG('archive-merkez','false')}${OG('archive-araba-alimi','false','<span>çevrimdışı</span>')}${OG('archive-yabanci','false')}<div role="menuitem" aria-haspopup="menu" aria-expanded="false" id="diger">Diğer <span>2</span></div></div>
-  <div class="yeni">Yeni ortam</div></div>`;
+  <div class="yeni">Yeni ortam</div></div></div>`;
   document.querySelectorAll('[role=menuitemradio]').forEach(o => o.onclick = () => { window.__secilen = o.dataset.ad; document.getElementById('menu').innerHTML = ''; });
 };
 document.addEventListener('click', e => {
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     ust = lambda sec: s3.evaluate(f"document.querySelector('{sec}').getBoundingClientRect().top")
     k('bulut ve yerel en altta', ust('[data-ad=Default]') > ust('[data-ad=archive-tampermonkey]') and ust('.yerel') > ust('[data-ad=archive-tampermonkey]'))
     k('bulut ogeleri kucuk', s3.evaluate("getComputedStyle(document.querySelector('[data-ad=Default]')).fontSize") == '13px')
-    k('arama kutusu en altta', ust('input[placeholder="Ortamlarda arayın"]') > ust('[data-ad=Default]'))
+    k('arama kutusu en altta', ust('input[placeholder="Ortamlarda arayın"]') >= s3.evaluate("document.querySelector('.kok').getBoundingClientRect().bottom") - 1)
     k('ayraclar gizli', not gor('[role=separator]'))
     k('ogeler ust uste binmiyor', s3.evaluate("(() => { const r = [...document.querySelectorAll('[role=menuitemradio], .pa-o-sanal, .pa-o-kat')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect()).sort((a, b) => a.top - b.top); return r.every((x, i) => !i || x.top >= r[i-1].bottom - 1); })()"))
     s3.screenshot(path=sys.argv[2])

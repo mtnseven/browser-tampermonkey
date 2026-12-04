@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.8.0
+// @version      0.8.1
 // @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
 // @match        https://claude.ai/code*
 // @run-at       document-idle
@@ -930,8 +930,17 @@
     kok.style.overflowY = 'auto';
     for (const c of kok.children) c.style.flexShrink = '0';
     for (const a of kok.querySelectorAll('[role="separator"]')) a.classList.add('pa-o-gizli');
-    const araKutu = [...kok.children].find((c) => c.contains(girdi));
-    if (araKutu) { araKutu.style.order = '7'; araKutu.classList.add('pa-o-ara'); }
+    // 0.8.1: arama kutusu gerçek sayfada liste kökünün dışında (bir üst kapta) duruyor;
+    // ikisini birlikte tutan ilk ata bulunur, aramanın dalı listenin dalından sonraya sıralanır
+    let ata = kok;
+    while (ata && !ata.contains(girdi)) ata = ata.parentElement;
+    if (ata) {
+      const araDal = [...ata.children].find((c) => c.contains(girdi));
+      const listeDal = ata === kok ? null : [...ata.children].find((c) => c.contains(kok));
+      if (getComputedStyle(ata).display !== 'flex') { ata.style.display = 'flex'; ata.style.flexDirection = 'column'; }
+      if (araDal) { araDal.style.order = '7'; araDal.classList.add('pa-o-ara'); }
+      if (listeDal) { listeDal.style.order = '1'; if (araDal) araDal.style.order = '2'; }
+    }
     const grupBas = grup.firstElementChild;
     if (grupBas && !grupBas.matches(ORTAM.oge) && !grupBas.classList.contains('pa-o-kat')) grupBas.classList.add('pa-o-grup-bas');
     const bulutD = kok.querySelector(':scope > .pa-o-kat[data-kat="bulut"]');
