@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.6.0
+// @version      0.7.0
 // @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici
 // @match        https://claude.ai/code*
 // @run-at       document-idle
@@ -465,6 +465,8 @@
 .pa-o-gizli { display: none !important; }
 .pa-o-on { margin-right: 6px; }
 .pa-o-kapali { opacity: .5; }
+.pa-o-kucuk, .pa-o-kucuk * { font-size: 12px !important; line-height: 1.3 !important; }
+.pa-o-kucuk, .pa-o-kucuk [role="menuitemradio"] { padding-top: 2px !important; padding-bottom: 2px !important; min-height: 0 !important; opacity: .75; }
 .pa-o-sik { padding-top: 5px !important; padding-bottom: 5px !important; min-height: 0 !important; }
 .pa-o-sik > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 .pa-o-sanal { display: flex; align-items: center; gap: 2px; padding: 6px 10px; cursor: pointer; border-radius: 6px; font-size: 13px; }
@@ -914,6 +916,17 @@
     for (const n of VPS_KLASORLER) { const ad = ortamAdi(n); if (!gercekAdlar.has(ad) && !(ad in digerAdlar)) sanal(ad, 'sunucuda kapalı', 'yok'); }
     katDugme(grup, 'kapali', 'kapalı', kapalilar);
     katDugme(kok, 'bulut', '☁ Bulut ve diğer', digerleri);
+    // 0.7.0: Yerel, Bulut (Otomatik, Default), Yeni ortam en alta ve küçük (Metin 05.12.2026:
+    // "onları en alta at gitsin ... Minicik şeylere çevir ... Üstlerde benim istediğim şeyler olsun").
+    // Düğümler yerinden taşınmaz (React'in düğümü), yalnız CSS order ile sıralanır.
+    if (getComputedStyle(kok).display !== 'flex') { kok.style.display = 'flex'; kok.style.flexDirection = 'column'; }
+    const bulutD = kok.querySelector(':scope > .pa-o-kat[data-kat="bulut"]');
+    if (bulutD) bulutD.style.order = '5';
+    for (const x of digerleri) {
+      x.classList.add('pa-o-kucuk');
+      const ust = x.parentElement === kok ? x : [...kok.children].find((c) => c.contains(x));
+      if (ust && ust !== grup && !ust.contains(girdi)) ust.style.order = '6';
+    }
     if (tetik && !kok.dataset.paDiger && !kok.dataset.paDigerOkunuyor) {
       kok.dataset.paDigerOkunuyor = '1';
       digerAc(kok).then((liste) => {
