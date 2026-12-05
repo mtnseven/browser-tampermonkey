@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.12.0
+// @version      2.13.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -301,7 +301,7 @@ button.absolute.inset-0, button.absolute.inset-0:hover { background: transparent
 
 /* ========== KENAR CUBUGU (sol menu) ========== */
 .z-sidebar .mb-1 { margin-bottom: 0 !important; }
-nav.h-screen, aside.dframe-sidebar {
+nav.h-screen, aside.dframe-sidebar, .dframe-sidebar-body {
     background: var(--zemin-koyu) !important;
     border-right: 1px solid var(--cerceve) !important;
     box-shadow: none !important;
@@ -454,6 +454,8 @@ pre span[style*="rgb(129, 136, 152)"], code span[style*="rgb(129, 136, 152)"],
 .epitaxy-codeblock, div[class*="bg-bg-000"]:has(> pre), div:has(> pre.code-block__code) {
     background: var(--kod-zemin) !important;
     border: 1px solid var(--cerceve) !important;
+    /* /code kod bloğunun görünen zemini diffs-container'dır; rengini bu değişkenden alır (AÇIK 7, Gözcü 05.12.2026) */
+    --code-fence-bg: var(--kod-zemin);
 }
 
 /* Başlık fontu */
@@ -878,7 +880,7 @@ pre * { background-color: transparent !important; }
       { id: 'linkler', bolge: 'sayfa', ad: 'Bağlantılar (tümü)', secici: 'a' },
       // 09.11.2026 gerçek sayfa: [class*="bg-accent"] 58 düğmenin basılı-durum katmanını tutuyordu; rozet yalnız Badge (2.5.0)
       { id: 'rozet', bolge: 'sayfa', ad: 'Vurgu rozetleri', secici: '[data-cds="Badge"]' },
-      { id: 'solmenu', bolge: 'solmenu', ad: 'Sol menü', secici: 'aside.dframe-sidebar, nav.h-screen' },
+      { id: 'solmenu', bolge: 'solmenu', ad: 'Sol menü', secici: 'aside.dframe-sidebar, .dframe-sidebar-body, nav.h-screen' },
       { id: 'sohbetler', bolge: 'solmenu', ad: 'Sohbet listesi satırları', secici: '.dframe-sidebar .hit-row, ul.flex.flex-col.gap-px li a' },
       // 04.12.2026 gerçek sayfa (eklenti): sol menünün kaydırılan gövdesi düz div, claude.ai onu
       // --df-web-sidebar-bg ile boyuyor; anlamsal etiket kuralı değmediği için panelden değişmiyordu
@@ -1316,6 +1318,18 @@ html.st-acik:not(.st-dar) body {
   overflow-x: hidden !important;
 }
 html.st-secim, html.st-secim * { cursor: crosshair !important; }
+/* claude.ai/code üst çubuğu: sohbet adı tek satırda kesilmez, en çok 3 satıra
+   kırılır (AÇIK 9, Takip 9X7J; DOM Gözcü 05.12.2026, telefon 384 px) */
+.epitaxy-titlebar, .epitaxy-titlebar [data-cds="Toolbar"] { height: auto !important; min-height: 48px; }
+.epitaxy-titlebar [data-title-lead], .epitaxy-titlebar .cc-lined-title-group,
+.epitaxy-titlebar [data-title-lead] h2 { flex: 1 1 auto !important; min-width: 0 !important; height: auto !important; }
+.epitaxy-titlebar button[data-title-menu-trigger] { white-space: normal !important; height: auto !important; flex: 1 1 auto !important; min-width: 0 !important; justify-content: flex-start !important; padding-block: 2px !important; }
+.epitaxy-titlebar button[data-title-menu-trigger] .cds-btn-label { white-space: normal !important; min-width: 0 !important; }
+.epitaxy-titlebar [data-pane-title] {
+  white-space: normal !important; overflow: hidden !important; text-overflow: clip !important;
+  display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 3 !important;
+  line-height: 15px !important; overflow-wrap: anywhere !important; text-align: start !important;
+}
 `;
   function cssUret() {
     const t = aktif();
@@ -1339,9 +1353,14 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
       // ([data-cds-part="paint"], -z-1); zemin ona da iner. Yoksa izin kutusundaki
       // "Her zaman izin ver" beyaz boyada açık yazıyla okunmaz kalır (2.7.1, Metin 04.12.2026)
       if (o.zemin) css += `:root:root:root :is(${n.secici}) [data-cds-part="paint"] { background: ${o.zemin} !important; }\n`;
+      // Kod bloğu zemini görünen kod alanına (diffs-container) değişkenle iner (2.13.0, AÇIK 7)
+      if (o.zemin && n.id === 'kodblok') css += `:root:root:root :is(${n.secici}) { --code-fence-bg: ${o.zemin} !important; }\n`;
       const a = bildirimler(o, true);
       if (a.length) css += `:root:root:root :is(${n.secici}) :not(h1, h2, h3, h4, svg, svg *) { ${a.join('; ')}; }\n`;
     }
+    // Kod bloğunun kopyala düğmesi hiçbir nesnenin zeminini almaz; yoksa Kod bloğu
+    // zemini kodu değil düğmeyi boyuyordu (2.13.0, AÇIK 7, Metin 05.12.2026)
+    css += `:root:root:root:root:root .epitaxy-codeblock button, :root:root:root:root:root .epitaxy-codeblock button [data-cds-part="paint"] { background: transparent !important; }\n`;
     return css;
   }
 

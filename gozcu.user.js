@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gözcü
 // @namespace    metin-gozcu
-// @version      0.1.0
+// @version      0.1.1
 // @description  claude.ai sayfasından Claude'un ihtiyaç duyduğu yapı bilgisini (öğe, üst zincir, hesaplanmış stil, öğeye değen tema kuralları) toplar ve VPS'teki eşitleme kapısına gönderir. Üç düğme: Topla (kod blokları, üst çubuk başlığı, açık menüler), Dokun (sonraki dokunulan öğe), 5 sn (kapanan menüler için). Gizli değer, form girdisi ve mesaj metninin tamamı gönderilmez.
 // @match        https://claude.ai/*
 // @include      https://esitle.*/*
@@ -18,7 +18,7 @@
 
 (function () {
   'use strict';
-  const SURUM = '0.1.0';
+  const SURUM = '0.1.1';
   const ADRES = 'gozcu:adres';
 
   /* ----------------------------------------------------------------
@@ -124,7 +124,8 @@
   // Kod blokları: ilk üç <pre>; alt öğeler kopyalama düğmesini de taşıyan en yakın kaptan
   // (düğme <pre>'nin içinde değil, kardeşi olabilir; en çok 4 basamak yukarı)
   function kodBloklari() {
-    return [...document.querySelectorAll('pre')].slice(0, 3).map((p, i) => {
+    // /code'da kod bloğu pre değil .epitaxy-codeblock içinde diffs-container (0.1.1)
+    return [...document.querySelectorAll('.epitaxy-codeblock, pre:not(.epitaxy-codeblock pre)')].slice(0, 3).map((p, i) => {
       let kap = p;
       for (let n = 0; n < 4 && kap.parentElement && kap.parentElement !== document.body; n++) {
         kap = kap.parentElement;
@@ -153,7 +154,12 @@
   // Açık menü ve pencereler (ortam seçici, Diğer alt menüsü, izin kutusu)
   function acikMenuler() {
     return [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]')]
-      .filter((e) => !e.closest('#gozcu') && e.getBoundingClientRect().height > 0)
+      // Kapalı kenar çekmecesi de role=dialog taşır: inert ya da ekran dışındakiler alınmaz (0.1.1)
+      .filter((e) => {
+        if (e.closest('#gozcu') || e.closest('[inert]')) return false;
+        const k = e.getBoundingClientRect();
+        return k.height > 0 && k.right > 0 && k.left < innerWidth;
+      })
       .slice(0, 6).map((e, i) => hedef('acik_' + (e.getAttribute('role') || 'popper') + '_' + (i + 1), e, 1));
   }
 

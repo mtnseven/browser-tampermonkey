@@ -11,6 +11,8 @@ sur = subprocess.Popen([sys.executable, '-I', sunucu, '--port', str(PORT), '--ko
 SAYFA = '''<!doctype html><html><head><meta charset="utf-8"><style id="site-tema-stil">.epitaxy-codeblock [data-cds-part="paint"] { background-color: #1f4f8f !important; }</style></head><body>
 <header style="height:50px;display:flex"><button>≡</button><div class="baslik-kap" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:120px"><span class="baslik">📲 °🐒 261204 |Proje_agaci:ortam_secici |Site_tema</span></div></header>
 <main style="margin-top:40px"><div class="epitaxy-codeblock" style="background:#222"><button data-cds="Button"><span data-cds-part="paint"></span><svg><path d="M0 0L10 10"/></svg></button><pre class="code-block__code" style="background:#111">echo gizli_olmayan_bir_komut_ama_uzun_bir_satir_ki_kesilsin_mi_gorelim_bakalim_evet</pre></div>
+<div class="epitaxy-codeblock" id="kod2"><div class="epitaxy-fence"><diffs-container style="display:block;height:40px;background:#191919"></diffs-container></div><button data-cds="Button" aria-label="Kodu kopyala">⧉</button></div>
+<div role="dialog" id="kapali-cekmece" inert style="position:fixed;left:-384px;top:0;width:384px;height:300px">kapalı kenar çubuğu</div>
 <div role="menu" style="position:fixed;top:200px;left:20px"><div role="menuitemradio">archive-merkez</div><input value="aranan_metin"></div>
 <p id="hedef">Dokunulacak paragraf</p></main></body></html>'''
 SHIM = """window.__d = JSON.parse(localStorage.getItem('__d') || '{}');
@@ -48,7 +50,9 @@ try:
         ad = {h['ad']: h for h in j['hedefler']}
         k('kod blogu: kopyalama dugmesi alt ogelerde', any(a['oz'].get('data-cds') == 'Button' for a in ad['kod_blogu_1']['altlar']))
         k('kod blogu: tema kurali paint katmaninda goruldu', any('site-tema-stil' in r for a in ad['kod_blogu_1']['altlar'] for r in a['kurallar']))
-        k('kod blogu: zincirde epitaxy-codeblock', any('epitaxy-codeblock' in z['oz'].get('class', '') for z in ad['kod_blogu_1']['zincir']))
+        k('kod blogu: hedef epitaxy-codeblock', 'epitaxy-codeblock' in ad['kod_blogu_1']['oge']['oz'].get('class', ''))
+        k('kod blogu: pre olmayan /code blogu da toplandi', ad.get('kod_blogu_2', {}).get('oge', {}).get('oz', {}).get('id') == 'kod2')
+        k('menu: inert ve ekran disi cekmece alinmadi', not any(h['oge']['oz'].get('id') == 'kapali-cekmece' for h in j['hedefler']))
         k('kod blogu: html svg cizimi ve uzun metin ayiklandi', 'M0 0' not in ad['kod_blogu_1']['html'] and '…' in ad['kod_blogu_1']['html'])
         k('ust cubuk: baslik ve tasma stili', ad['ust_cubuk_basligi']['oge']['metin'].startswith('📲 °🐒') and any(z['stil'].get('text-overflow') == 'ellipsis' for z in ad['ust_cubuk_basligi']['zincir']))
         k('menu: acik menu toplandi, girdi degeri yok', 'acik_menu_1' in ad and 'aranan_metin' not in ad['acik_menu_1']['html'])

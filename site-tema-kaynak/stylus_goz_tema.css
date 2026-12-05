@@ -113,7 +113,7 @@ button.absolute.inset-0, button.absolute.inset-0:hover { background: transparent
 
 /* ========== KENAR CUBUGU (sol menu) ========== */
 .z-sidebar .mb-1 { margin-bottom: 0 !important; }
-nav.h-screen, aside.dframe-sidebar {
+nav.h-screen, aside.dframe-sidebar, .dframe-sidebar-body {
     background: var(--zemin-koyu) !important;
     border-right: 1px solid var(--cerceve) !important;
     box-shadow: none !important;
@@ -266,6 +266,8 @@ pre span[style*="rgb(129, 136, 152)"], code span[style*="rgb(129, 136, 152)"],
 .epitaxy-codeblock, div[class*="bg-bg-000"]:has(> pre), div:has(> pre.code-block__code) {
     background: var(--kod-zemin) !important;
     border: 1px solid var(--cerceve) !important;
+    /* /code kod bloğunun görünen zemini diffs-container'dır; rengini bu değişkenden alır (AÇIK 7, Gözcü 05.12.2026) */
+    --code-fence-bg: var(--kod-zemin);
 }
 
 /* Başlık fontu */
