@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Makro Menü
 // @namespace    local
-// @version      8.2
+// @version      8.3
 // @description  Yüzen iki katmanlı makro menü: kategori seç, maddeyi çalıştır
 // @match        *://*/*
 // @run-at       document-end
@@ -66,7 +66,7 @@ var AYAR={
   simge:'\u2699',      // yuzen dugmenin ikonu
   sag:10,              // sagdan uzaklik (px)
   alt:100,             // alttan uzaklik (px)
-  boy:44,              // dugme capi (px)
+  boy:28,              // dugme boyu (px); 8.3: zeminsiz cark, 44'ten kuculdu
   zemin:'#222',
   yazi:'#fff',
   vurgu:'#0f0'
@@ -745,7 +745,7 @@ function LS(){
 if(UST){
 var B=document.createElement('div');
 B.textContent=AYAR.simge;
-B.style.cssText='position:fixed;width:'+AYAR.boy+'px;height:'+AYAR.boy+'px;line-height:'+AYAR.boy+'px;text-align:center;background:'+AYAR.zemin+';color:'+AYAR.yazi+';font:20px sans-serif;z-index:2147483647;border-radius:50%;opacity:.85;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none';
+B.style.cssText='position:fixed;width:'+AYAR.boy+'px;height:'+AYAR.boy+'px;line-height:'+AYAR.boy+'px;text-align:center;background:transparent;color:'+AYAR.yazi+';font:22px sans-serif;text-shadow:0 0 2px #000,0 0 4px #000;z-index:2147483647;opacity:.6;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none';
 
 var M=document.createElement('div');
 M.style.cssText='position:fixed;background:'+AYAR.zemin+';color:'+AYAR.yazi+';font:14px sans-serif;z-index:2147483647;border-radius:8px;display:none;min-width:180px;overflow-y:auto';
