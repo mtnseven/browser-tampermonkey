@@ -16,14 +16,14 @@ document.getElementById('ortam-d').onclick = () => {
   document.getElementById('menu').innerHTML = `<div class="dis" style="display:flex;flex-direction:column"><div class="ara"><input placeholder="Ortamlarda arayın"></div><div class="kok" style="display:flex;flex-direction:column;overflow:hidden;height:220px">
   <div class="yerel">Yerel</div><div role="separator"></div>
   <div role="group"><div>Bulut</div>${OG('Otomatik','false')}${OG('Default','false')}</div><div role="separator"></div>
-  <div role="group"><div>Remote Control</div>${OG('archive-tampermonkey','true')}${OG('archive-merkez','false')}${OG('archive-araba-alimi','false','<span>çevrimdışı</span>')}${OG('archive-yabanci','false')}<div role="menuitem" aria-haspopup="menu" aria-expanded="false" id="diger">Diğer <span>2</span></div></div>
+  <div role="group"><div>Remote Control</div>${OG('archive-tampermonkey','true')}${OG('archive-merkez','false')}${OG('archive-araba-alimi','false','<span>çevrimdışı</span>')}${OG('archive-yabanci','false')}<div role="menuitem" aria-haspopup="menu" aria-expanded="false" id="diger"><span>Diğer</span><span>2</span></div></div>
   <div class="yeni">Yeni ortam</div></div></div>`;
   document.querySelectorAll('[role=menuitemradio]').forEach(o => o.onclick = () => { window.__secilen = o.dataset.ad; document.getElementById('menu').innerHTML = ''; });
 };
 document.addEventListener('click', e => {
   if (!e.target.closest || !e.target.closest('#diger') || document.getElementById('alt')) return;
   const alt = document.createElement('div'); alt.id = 'alt'; alt.setAttribute('role', 'menu');
-  alt.innerHTML = OG('archive-spor-saglik','false','<span>çevrimdışı</span>') + OG('archive-vps-ana-yonetim','false','<span>0 çalışıyor</span>');
+  alt.innerHTML = '<div>projeler</div>' + OG('archive-spor-saglik','false','<span>çevrimdışı</span>') + OG('archive-vps-ana-yonetim','false','<span>0 çalışıyor</span>');
   alt.querySelectorAll('[role=menuitemradio]').forEach(o => o.onclick = () => { window.__secilen = o.dataset.ad; alt.remove(); document.getElementById('menu').innerHTML = ''; });
   alt.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') alt.remove(); });
   document.body.appendChild(alt);

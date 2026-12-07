@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Proje Ağacı
 // @namespace    metin-proje-agaci
-// @version      0.9.0
+// @version      0.9.1
 // @description  claude.ai/code sohbet listesini proje emojisine göre klasörlere ayırır; arşivli sohbetler, arama, filtreler, açık sohbete yeşil nokta, Orijinal / Ağaç görünüm anahtarı, klasör satırında + (yeni sohbet, ortam kendiliğinden seçilir), derli toplu ortam seçici; proje listesi VPS'teki eşitleme kapısından kendiliğinden gelir
 // @match        https://claude.ai/code*
 // @include      https://esitle.*/*
@@ -19,7 +19,7 @@
 (function () {
   'use strict';
 
-  const SURUM = '0.9.0';
+  const SURUM = '0.9.1';
 
   /* ================================================================
      P1 · EMOJİ TABLOSU
@@ -741,7 +741,8 @@
   // claude.ai çevrimdışı ortamları "Diğer" alt menüsüne koyar; 0.5.0 bu satırı gizler,
   // içindekileri ana listeye indirir. Alt menü DOM'u gerçek sayfada okunmadı (doğrulanmadı):
   // tetikleyici metni "Diğer"/"Other" olan aria-haspopup öğesi, içerik ayrı role=menu.
-  const DIGER_METIN = /^\s*(Diğer|Other|More)\b/i;
+  // 0.9.1: gerçek menüde metin "Diğer3" (sayı bitişik); \b sözcük sınırı bulamıyordu, + düğmesi Diğer'deki çalışan projeye "kapalı" diyordu
+  const DIGER_METIN = /^\s*(Diğer|Other|More)(?![a-zçğıöşüA-Z])/i;
   // 0.6.0: öğenin ikinci satırı "<makine adı> · Claude Code <sürüm>"; makine adından istasyon
   // okunur (VPS'in adı v + uzun sayı), satır gizlenir, öğe tek satıra iner (Metin 05.12.2026:
   // "sadece 3-4 tane görünüyor ... istasyon emojilerini de bu şeylerin başına ekleyelim").
