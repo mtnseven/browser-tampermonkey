@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Tema
 // @namespace    metin-site-tema
-// @version      2.13.0
+// @version      2.14.0
 // @description  Bütün sitelere göz teması ve canlı ayar paneli (claude.ai el yapımı harita, öteki siteler otomatik harita); claude.ai model seçicisi tek pencerede
 // @match        *://*/*
 // @run-at       document-start
@@ -1001,6 +1001,8 @@ pre * { background-color: transparent !important; }
   const yaz = (k, v) => { try { GM_setValue(k, v); } catch (e) { bildir('Kaydedilemedi: ' + e.message); } if (esitleIzle) esitleIzle(k); };
   const SK = k => SITE + ':' + k;
   const kopya = o => JSON.parse(JSON.stringify(o));
+  // 2.14.0: "Bu sitede kapat" (Tampermonkey menüsü): tema da ◐ simgesi de yok; yalnız bu cihazda, eşitlenmez
+  const GIZLI = !!oku(SK('gizli'), false);
 
   const depo = {
     kul: oku(SK('kullanici'), null),
@@ -1334,7 +1336,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
   function cssUret() {
     const t = aktif();
     let css = YERLESIM_CSS;
-    if (depo.kapali) return css;
+    if (depo.kapali || GIZLI) return css;
     if (t.temel === 'goz' && PROFIL.gozTemasi) {
       const kok = Object.entries(t.degerler).map(([ad, deger]) => `  ${ad}: ${deger};`).join('\n');
       // Otomatik haritalı sitede genel kurallar; sayfa denetimleri zemin açıklığına göre koyu/açık çizilir
@@ -1412,7 +1414,7 @@ html.st-secim, html.st-secim * { cursor: crosshair !important; }
   }
   // Tema Orijinal'den göze dönünce ölçülmemiş öğeler ölçülür
   let harita = null, haritaEtkindi = false;
-  const haritaEtkin = () => !depo.kapali && aktif().temel === 'goz';
+  const haritaEtkin = () => !depo.kapali && !GIZLI && aktif().temel === 'goz';
   function haritaDurt() {
     if (!harita) return;
     const e = haritaEtkin();
@@ -1993,6 +1995,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
     isaretKat = el('div', 'isaret-kat');
     kap.append(isaretKat, panelEl, dugme);
     kok.append(kap);
+    if (GIZLI) host.style.display = 'none';
     document.documentElement.append(host);
     // Panelin dışına tıklanınca açılır kutu kapanır
     kok.addEventListener('pointerdown', e => {
@@ -3772,7 +3775,7 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
     }, true);
   }
   window.addEventListener('keydown', e => {
-    if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyY') {
+    if (!GIZLI && e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyY') {
       e.preventDefault(); e.stopPropagation();
       paneliAc(!depo.acik);
       return;
@@ -4083,6 +4086,9 @@ input[type=range] { flex: 1; min-width: 50px; accent-color: var(--p-vurgu); back
   });
 
   // Tampermonkey menüsü
+  // 2.14.0: Döviz TL'deki gibi; sayfa yenilenir
+  GM_registerMenuCommand(GIZLI ? `Bu sitede aç (${SITE})` : `Bu sitede kapat (${SITE}): tema ve ◐ gizlenir`, () => { yaz(SK('gizli'), !GIZLI); location.reload(); });
+  if (GIZLI) return;
   GM_registerMenuCommand('Site Tema paneli (' + KISAYOL + ')', () => paneliAc(!depo.acik));
   GM_registerMenuCommand('Sayfayı tara', () => tara());
   GM_registerMenuCommand(`Site Tema: ${SITE} için temayı aç / kapat`, () => temaAcKapa());

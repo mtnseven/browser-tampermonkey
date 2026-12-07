@@ -562,5 +562,12 @@ with sync_playwright() as p:
     kontrol('2.13 kopyala dugmesi boyanmadi', css(cd, '#kopya-boya', 'backgroundColor') == 'rgba(0, 0, 0, 0)' and css(cd, '#kopya', 'backgroundColor') == 'rgba(0, 0, 0, 0)')
     kontrol('2.13 hata yok', not cd_h)
     cd.screenshot(path=f'{OUT}/v213_code_dom.png')
+    # 2.14.0: Bu sitede kapat (Tampermonkey menüsü): tema da ◐ de yok
+    gz = b.new_context(viewport={'width': 1200, 'height': 700}).new_page()
+    gz_h = []; gz.on('pageerror', lambda e: gz_h.append(str(e)))
+    gz.add_init_script("sessionStorage.setItem('__depo', " + json.dumps(json.dumps({'claude.ai:gizli': True})) + ");")
+    gz.add_init_script(SHIM + betik); gz.goto(KOK + 'sahte.html'); gz.wait_for_timeout(700)
+    kontrol('2.14 gizli sitede simge yok', gz.evaluate("(() => { const h = document.querySelector('st-kok'); return !h || getComputedStyle(h).display === 'none'; })()"))
+    kontrol('2.14 gizli sitede tema yok', css(gz, 'body', 'backgroundColor') != 'rgb(0, 0, 0)' and not gz_h)
     b.close()
 print('SONUC:', sum(sonuc.values()), '/', len(sonuc))
