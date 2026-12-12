@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Makro Menü
 // @namespace    local
-// @version      9.3
+// @version      9.4
 // @description  Yüzen makro menü: ürün listesi ayıklama, alan seçip kopyalama, ana içerik, Markdown/metin dışa aktarma, medya kaynakları
 // @match        *://*/*
 // @run-at       document-end
@@ -82,7 +82,8 @@ var KATEGORI=[
   ['\u{1F3AF}','Alan seç (kopyala, indir, PDF, PNG)','alanSec'],
   ['\u{1F6D2}','Alışveriş',[
     ['\u{1F6D2}',function(){return 'Ürün listesini ayıkla ('+UL().length+')'},'urunAyikla'],
-    ['\u{1F4CB}','Toplanan listeyi kopyala','urunKopya'],
+    ['\u{1F4CB}','Toplanan listeyi kopyala (bağlantılı)','urunKopya'],
+    ['\u{1F4C4}','Toplanan listeyi kopyala (bağlantısız)','urunKopyaB'],
     ['\u{1F5D1}','Listeyi temizle','urunSil']
   ]],
   ['\u{1F4F0}','Ana içerik',[
@@ -107,6 +108,7 @@ var KATEGORI=[
 var ISLER={
   urunAyikla:function(){URUN()},
   urunKopya:function(){var l=UL();if(!l.length)return N('Liste boş');K(UMET(l),'Ürün listesi ('+l.length+')')},
+  urunKopyaB:function(){var l=UL();if(!l.length)return N('Liste boş');K(UMET(l,1),'Ürün listesi, bağlantısız ('+l.length+')')},
   urunSil:function(){var n=UL().length;GM_setValue('mm_urun',[]);N('Liste silindi ('+n+' ürün)')},
   alanSec:function(){SEC()},
   pdfTum:function(){PDF()},
@@ -374,7 +376,7 @@ function URUN(){
   K(UMET(l),'Bu sayfa +'+yeni+' (sponsorlu '+spn+', eksik '+bos+') · toplam '+l.length);
 }
 
-function UMET(l){return '# Ürün listesi · '+l.length+' ürün\n# başlık | fiyat | taksit | bağlantı\n'+l.join('\n')}
+function UMET(l,yb){return '# Ürün listesi · '+l.length+' ürün\n# başlık | fiyat | taksit'+(yb?'':' | bağlantı')+'\n'+(yb?l.map(function(x){return x.replace(/ \| [^|]*$/,'')}):l).join('\n')}
 
 // ===== OLCEK =====
 // F: telefonda masaustu gorunumu acikken arayuz ekranda kucuk kalir;
@@ -464,35 +466,67 @@ function INB(b,uzanti){
 }
 
 // ===== ALAN SEC =====
-// Dokun: oge secilir veya secimden cikar (coklu). Cubuk:
-//  Genislet   son secimi bir ust kutuya buyutur (izgara secilebilir)
-//  Benzerleri son secime benzeyen butun ogeleri secer (ayni etiket ve
-//             sinif zinciri; ornek: bir urun basligi -> butun basliklar)
+// Dokun: yeni oge secilir (coklu). Secili alanin icine yeniden dokunmak
+// o secimi bir ust kutuya buyutur (yazi -> kart -> izgara).
+// Cubuk (tek satir, yana kayar):
+//  ⬆ Üst / ⬇ Alt  son secimi bir ust kutuya buyutur / geri daraltir
+//  ↶ Geri         son islemi geri alir (secimi birakmak da budur)
+//  ⧉ Benzerleri   son secime benzeyen butun ogeleri secer (ayni etiket ve
+//                 sinif zinciri; ornek: bir urun basligi -> butun basliklar)
 //  Kopyala / Indir (MD, Metin), PDF, PNG
-// Cubugun yazisina dokununca cubuk alta/uste gecer.
+// Cubuk secilen alanin ustune binerse kendiliginden obur kenara gecer;
+// bilgi satirina dokununca elle de gecer.
 function SEC(){
   if(document.getElementById('__mmsec'))return;
-  var sec=[],uz=null,f=F(),altta=false;
+  var sec=[],uz=null,f=Math.min(F(),2),altta=false,gecmis=[],alt=new WeakMap();
   var C=document.createElement('div');C.id='__mmsec';
   function yer(){C.style.top=altta?'':'0';C.style.bottom=altta?'0':''}
-  C.style.cssText='position:fixed;left:0;right:0;z-index:2147483647;background:#111;color:#fff;font:'+Math.round(14*f)+'px sans-serif;display:flex;gap:.4em;padding:.4em;align-items:center;flex-wrap:wrap;box-shadow:0 0 8px #000';
+  C.style.cssText='position:fixed;left:0;right:0;z-index:2147483647;background:rgba(17,17,17,.94);color:#fff;font:'+Math.round(12*f)+'px sans-serif;padding:.25em .3em;box-shadow:0 0 6px #000';
   yer();
-  var bilgi=document.createElement('span');bilgi.style.cssText='flex:1 1 100%;cursor:pointer';
+  var bilgi=document.createElement('div');bilgi.style.cssText='cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 .2em .2em';
   bilgi.onclick=function(e){e.stopPropagation();altta=!altta;yer()};
-  C.appendChild(bilgi);
-  function dg(y,fn,ip){var b=document.createElement('button');b.textContent=y;b.title=ip||'';b.style.cssText='background:#333;color:#fff;border:1px solid #555;border-radius:6px;padding:.45em .6em;font:inherit';b.onclick=function(e){e.stopPropagation();e.preventDefault();fn()};C.appendChild(b)}
+  var S=document.createElement('div');S.style.cssText='display:flex;gap:.3em;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none';
+  C.appendChild(bilgi);C.appendChild(S);
+  function dg(y,fn,ip){var b=document.createElement('button');b.textContent=y;b.title=ip||'';b.style.cssText='flex:0 0 auto;background:#333;color:#fff;border:1px solid #555;border-radius:6px;padding:.35em .55em;font:inherit;white-space:nowrap';b.onclick=function(e){e.stopPropagation();e.preventDefault();fn()};S.appendChild(b)}
   function sira(l){return l.slice().sort(function(x,y){return x.compareDocumentPosition(y)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1})}
-  function yaz(){bilgi.textContent=sec.length?'✔ '+sec.length+' alan · '+BOY(TX(BIR())).split(' · ')[0]+'  (⇅ cubuğu taşı)':'Kopyalanacak alana dokun  (⇅ cubuğu taşı)'}
+  function ad(e){if(!e)return '';var r=e.getBoundingClientRect(),t=(e.innerText||'').replace(/\s+/g,' ').trim().slice(0,30);return e.tagName.toLowerCase()+' '+Math.round(r.width)+'×'+Math.round(r.height)+(t?' «'+t+'»':'')}
+  function yaz(){bilgi.textContent=sec.length?'✔ '+sec.length+' alan · '+BOY(TX(BIR())).split(' · ')[0]+' · son: '+ad(sec[sec.length-1])+'  ⇅':'Alana dokun · yeniden dokun = bir üst kutu  ⇅'}
   function isa(e,v){e.style.outline=v?'3px solid #0f0':'';e.style.outlineOffset=v?'-3px':''}
   function BIR(){var d=document.createElement('div');sira(sec).forEach(function(e){var c=e.cloneNode(true);c.style.outline='';d.appendChild(c)});return d}
   function ekle(t){sec=sec.filter(function(x){if(t.contains(x)||x.contains(t)){isa(x,0);return false}return true});sec.push(t);isa(t,1)}
+  function kayit(){gecmis.push(sec.slice());if(gecmis.length>50)gecmis.shift()}
+  // yerles: cubuk son secimin ustune biniyorsa daha az ortusen kenara gecer
+  function yerles(){
+    var s=sec[sec.length-1];if(!s)return;
+    var r=s.getBoundingClientRect(),h=C.offsetHeight,H=innerHeight;
+    var ust_=Math.max(0,Math.min(r.bottom,h)-Math.max(r.top,0)),alt_=Math.max(0,Math.min(r.bottom,H)-Math.max(r.top,H-h));
+    if(altta?alt_>ust_:ust_>alt_){altta=!altta;yer()}
+  }
+  function guncel(){yaz();yerles()}
+  function yukari(s){
+    // gorunusu ayni olan sarmal kutular atlanir (h2 > a > div ayni boyutta)
+    var r=s.getBoundingClientRect(),p=s.parentElement;
+    while(p&&p.parentElement&&p.parentElement!==document.body){var q=p.getBoundingClientRect();if(Math.abs(q.width-r.width)>4||Math.abs(q.height-r.height)>4)break;p=p.parentElement}
+    if(!p||p===document.body||p===document.documentElement){N('En üst kutu');return}
+    kayit();alt.set(p,s);isa(s,0);sec.splice(sec.indexOf(s),1);ekle(p);guncel();
+  }
   function imza(e){return e.tagName+'.'+[].slice.call(e.classList).filter(function(c){return !/\d{3,}/.test(c)}).sort().join('.')}
   function zincir(e){var s=[];for(var i=0;i<3&&e&&e!==document.body;i++,e=e.parentElement)s.push(imza(e));return s.join('<')}
   function yok(){if(!sec.length){N('Önce bir alana dokun');return true}}
-  dg('⬆ Genişlet',function(){var s=sec.pop();if(!s)return;isa(s,0);var p=s.parentElement&&s.parentElement!==document.body?s.parentElement:s;ekle(p);yaz()},'Son seçimi bir üst kutuya büyüt');
+  dg('⬆ Üst',function(){if(yok())return;yukari(sec[sec.length-1])},'Son seçimi bir üst kutuya büyüt');
+  dg('⬇ Alt',function(){
+    if(yok())return;var s=sec[sec.length-1],c=alt.get(s);
+    if(!c||!s.contains(c))return N('Daha alt adım yok');
+    kayit();isa(s,0);sec.pop();ekle(c);guncel();
+  },'Son büyütmeyi geri daralt');
+  dg('↶ Geri',function(){
+    if(!gecmis.length)return N('Geri alınacak işlem yok');
+    sec.forEach(function(e){isa(e,0)});sec=gecmis.pop();sec.forEach(function(e){isa(e,1)});guncel();
+  },'Son işlemi geri al');
   dg('⧉ Benzerleri',function(){
-    if(yok())return;var s=sec[sec.length-1],z=zincir(s),L=document.getElementsByTagName(s.tagName),n=0;
+    if(yok())return;kayit();var s=sec[sec.length-1],z=zincir(s),L=document.getElementsByTagName(s.tagName),n=0;
     for(var i=0;i<L.length&&n<1000;i++)if(L[i]!==s&&!C.contains(L[i])&&zincir(L[i])==z&&!sec.some(function(x){return x.contains(L[i])||L[i].contains(x)})){sec.push(L[i]);isa(L[i],1);n++}
+    sec.splice(sec.indexOf(s),1);sec.push(s);
     yaz();N('+'+n+' benzer öğe');
   },'Son seçime benzeyen bütün öğeler');
   dg('\u{1F4CB} MD',function(){if(yok())return;var t=MD(BIR(),1);bitir();K(t,'Seçili alan (MD)')});
@@ -507,9 +541,10 @@ function SEC(){
   function tik(e){
     if(ic(e))return;
     e.preventDefault();e.stopPropagation();
-    var t=e.target,i=sec.indexOf(t);
-    if(i>=0){sec.splice(i,1);isa(t,0)}else ekle(t);
-    yaz();
+    var t=e.target,s=null;
+    for(var i=sec.length-1;i>=0;i--)if(sec[i]===t||sec[i].contains(t)){s=sec[i];break}
+    if(s)return yukari(s);
+    kayit();ekle(t);guncel();
   }
   function dur(e){if(!ic(e)){e.preventDefault();e.stopPropagation()}}
   function bitir(){
