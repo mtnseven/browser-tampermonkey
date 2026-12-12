@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Makro Menü
 // @namespace    local
-// @version      9.1
+// @version      9.2
 // @description  Yüzen makro menü: ürün listesi ayıklama, alan seçip kopyalama, ana içerik, Markdown/metin dışa aktarma, medya kaynakları
 // @match        *://*/*
 // @run-at       document-end
@@ -256,12 +256,13 @@ function MD(d,bas){
 // Fiyat oneginden yukari cikilir; ebeveyni en az 3 fiyatli kardes
 // tasiyan ilk ata karttir. En buyuk kart grubunun yarisindan kucuk
 // gruplar (oneri seritleri) ve menu, reklam ici gruplar atilir.
-var FYT=/(?:₺|TL|TRY|\$|€|USD|EUR) ?\d[\d.,]*\d|(?<![\d.,])(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d{1,2})?\s*(?:₺|TL|TRY)(?![A-Za-z])|(?<![\d.,])\d[\d,]*\.\d{2}\s*(?:\$|€)/;
+var FYT=/(?:₺|TL|TRY|\$|€|USD|EUR) ?\d[\d.,]*\d|(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?\s*(?:₺|TL|TRY)(?![A-Za-z])|(?<![\d.,])\d[\d,]*\.\d{2}\s*(?:\$|€)/;
 var SPN=/\b(sponsorlu|sponsored|reklam|advertisement|öne çıkan reklam)\b/i;
 var DISGRUP='nav,header,footer,aside,[role=navigation],[role=banner],[role=complementary],[class*="carousel" i],[class*="slider" i],[class*="swiper" i],[class*="recommend" i],[class*="related" i],[class*="sponsor" i]';
 function UL(){return GM_getValue('mm_urun',[])}
 
 var FMEM=new WeakMap();
+function AH(e){return e.matches('a[href]')||!!e.querySelector('a[href]')}
 function FIYATLI(e){if(!FMEM.has(e))FMEM.set(e,FYT.test((e.textContent||'').replace(/\s+/g,' ')));return FMEM.get(e)}
 
 function KARTLAR(){
@@ -279,19 +280,24 @@ function KARTLAR(){
     for(var a=p;a&&a.parentElement&&a!==document.body;a=a.parentElement){
       var kar=a.parentElement.children,n=0;
       if(kar.length<3)continue;
-      for(var k=0;k<kar.length&&n<3;k++)if(kar[k]!==a&&kar[k].querySelector('a[href]')&&kar[k].querySelector('img')&&FIYATLI(kar[k]))n++;
-      if(n>=2&&a.querySelector('a[href]')&&a.querySelector('img')){kart.set(a,a.parentElement);break}
+      for(var k=0;k<kar.length&&n<3;k++)if(kar[k]!==a&&AH(kar[k])&&FIYATLI(kar[k]))n++;
+      if(n>=2&&AH(a)){kart.set(a,a.parentElement);break}
     }
   });
   var grup=new Map();
   kart.forEach(function(ebe,a){if(!grup.has(ebe))grup.set(ebe,[]);grup.get(ebe).push(a)});
-  var en=0;grup.forEach(function(l){if(l.length>en)en=l.length});
-  var son=[];
+  var son0=[],iyi=[],en=0,son=[];kart.forEach(function(e,a){son0.push(a)});
   grup.forEach(function(l,ebe){
     if(l.length<3)return;
+    // kart icindeki alt grup (satici satirlari) ayri urun degildir
+    if(son0.some(function(c){return c!==ebe&&c.contains(ebe)&&grup.get(kart.get(c)).length>=l.length}))return;
+    // grubun en az %30'unda gorsel olmali (filtre listesi urun sayilmaz; gec yuklenen gorsel kart atilmaz)
+    if(l.filter(function(c){return c.querySelector('img,picture')}).length<l.length*.3)return;
     if(ebe.closest(DISGRUP))return;
-    son=son.concat(l);
+    iyi.push(l);if(l.length>en)en=l.length;
   });
+  // ana listeden cok kucuk gruplar (yan seritler) atilir
+  iyi.forEach(function(l){if(l.length>=en*.4)son=son.concat(l)});
   son.sort(function(x,y){return x.compareDocumentPosition(y)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1});
   return son;
 }
@@ -324,7 +330,7 @@ function FIYAT(c){
     var off=e.querySelector('.a-offscreen'),t=TEMIZY(off?off.textContent:e.textContent),m=t.match(FYT);
     if(m)return m[0].replace(/\s+/g,' ');
   }
-  var m2=TEMIZY(c.innerText).match(FYT);
+  var m2=TEMIZY(c.innerText).match(FYT)||TEMIZY(c.textContent).match(FYT);
   return m2?m2[0]:'';
 }
 
@@ -337,12 +343,13 @@ function TAKSIT(c){
   return '';
 }
 
-function LINK(c){
-  var L=c.querySelectorAll('a[href]'),en=null,el=-1;
+function LINK(c,bas){
+  var L=[].slice.call(c.querySelectorAll('a[href]')),en=null,el=-1,b20=(bas||'').slice(0,20).toLowerCase();
+  if(c.matches('a[href]'))L.unshift(c);
   for(var i=0;i<L.length;i++){
     var h=L[i].getAttribute('href')||'';
     if(!h||h[0]=='#'||/^javascript:/i.test(h))continue;
-    var p=(/\/dp\/|\/gp\/product|-p-|\/urun|\/product|\/p\//i.test(h)?1000:0)+L[i].textContent.length+(L[i].querySelector('img,h2,h3')?50:0);
+    var p=(/\/dp\/|\/gp\/product|-p-|\/urun|\/product|\/p\//i.test(h)?1000:0)+L[i].textContent.length+(L[i].querySelector('img,h2,h3')?50:0)+(b20&&((L[i].getAttribute('title')||'')+L[i].textContent).toLowerCase().indexOf(b20)>=0?2000:0);
     if(p>el){el=p;en=L[i]}
   }
   var asin=c.getAttribute('data-asin')||(c.querySelector('[data-asin]')||{getAttribute:function(){return ''}}).getAttribute('data-asin');
@@ -355,7 +362,7 @@ function URUN(){
   K0.forEach(function(c){
     var mt=(c.innerText||'').slice(0,400);
     if(SPN.test(mt)||c.matches('[data-component-type*="sponsored"],.AdHolder,[class*="sponsor" i],[class*="advert" i]')){spn++;return}
-    var b=BASLIK(c),f=FIYAT(c),u=LINK(c);
+    var b=BASLIK(c),f=FIYAT(c),u=LINK(c,b);
     if(!b||!f||!u){bos++;return}
     if(var_.has(u))return;
     var_.add(u);
