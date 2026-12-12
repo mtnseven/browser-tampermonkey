@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Makro Menü
 // @namespace    local
-// @version      9.2
+// @version      9.3
 // @description  Yüzen makro menü: ürün listesi ayıklama, alan seçip kopyalama, ana içerik, Markdown/metin dışa aktarma, medya kaynakları
 // @match        *://*/*
 // @run-at       document-end
@@ -189,11 +189,11 @@ function TEMIZ(h){
   }
   var host=u.hostname.replace(/^www\./,'');
   var m=u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/);
-  if(/amazon\./.test(host)&&m)return host+'/dp/'+m[1];
+  if(/amazon\./.test(host)&&m)return 'https://'+host+'/dp/'+m[1];
   var q=[];
   u.searchParams.forEach(function(v,k){if(!IZP.test(k))q.push(k+'='+v)});
   if(/hepsiburada|trendyol|n11\.com|ciceksepeti|teknosa|mediamarkt|vatanbilgisayar|itopya|incehesap/.test(host))q=[];
-  return host+u.pathname.replace(/\/$/,'')+(q.length?'?'+q.join('&'):'');
+  return 'https://'+host+u.pathname.replace(/\/$/,'')+(q.length?'?'+q.join('&'):'');
 }
 
 // COP: klonda gorunmeyen ve gereksiz ogeleri atar
@@ -259,7 +259,7 @@ function MD(d,bas){
 var FYT=/(?:₺|TL|TRY|\$|€|USD|EUR) ?\d[\d.,]*\d|(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?\s*(?:₺|TL|TRY)(?![A-Za-z])|(?<![\d.,])\d[\d,]*\.\d{2}\s*(?:\$|€)/;
 var SPN=/\b(sponsorlu|sponsored|reklam|advertisement|öne çıkan reklam)\b/i;
 var DISGRUP='nav,header,footer,aside,[role=navigation],[role=banner],[role=complementary],[class*="carousel" i],[class*="slider" i],[class*="swiper" i],[class*="recommend" i],[class*="related" i],[class*="sponsor" i]';
-function UL(){return GM_getValue('mm_urun',[])}
+function UL(){return GM_getValue('mm_urun',[]).map(function(x){return x.replace(/ \| (?!https?:\/\/)([^|]+)$/,' | https://$1')})}
 
 var FMEM=new WeakMap();
 function AH(e){return e.matches('a[href]')||!!e.querySelector('a[href]')}
@@ -353,7 +353,7 @@ function LINK(c,bas){
     if(p>el){el=p;en=L[i]}
   }
   var asin=c.getAttribute('data-asin')||(c.querySelector('[data-asin]')||{getAttribute:function(){return ''}}).getAttribute('data-asin');
-  if(/amazon\./.test(location.hostname)&&asin&&/^[A-Z0-9]{10}$/.test(asin))return location.hostname.replace(/^www\./,'')+'/dp/'+asin;
+  if(/amazon\./.test(location.hostname)&&asin&&/^[A-Z0-9]{10}$/.test(asin))return 'https://'+location.hostname.replace(/^www\./,'')+'/dp/'+asin;
   return en?TEMIZ(en.getAttribute('href')):'';
 }
 
